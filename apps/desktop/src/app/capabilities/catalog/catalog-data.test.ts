@@ -143,3 +143,11 @@ describe('public catalog data', () => {
     expect(() => parseCatalog('skills', { error: 'Service unavailable' })).toThrow('Invalid catalog response')
   })
 })
+
+describe('plugin-served usage', () => {
+  it("reads a row's usage as its source's count, never this profile's", () => {
+    const [entry] = parseCatalog('skills', [{ name: 'notes', identifier: 'plugin.team:notes', source: 'plugin.team', usage: 341 }])
+
+    expect([entry.sourceUsage, entry.usage]).toEqual([341, undefined])
+  })
+})

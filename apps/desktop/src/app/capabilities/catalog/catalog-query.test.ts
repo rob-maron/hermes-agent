@@ -99,6 +99,14 @@ describe('installed-skill usage and updates', () => {
   })
 })
 
+describe('source-reported usage', () => {
+  it("ranks by a source's count over this profile's own", () => {
+    const rows = [{ ...entry('mine', 'local'), usage: 50 }, { ...entry('team-hit', 'team'), usage: 10, sourceUsage: 341 }, { ...entry('team', 'team'), sourceUsage: 128 }]
+
+    expect(sortCatalog(rows, 'usage', 'skills').map(row => row.name)).toEqual(['team-hit', 'team', 'mine'])
+  })
+})
+
 describe('search relevance', () => {
   const search = (entries: CatalogEntry[], query: string, isInstalled: (entry: CatalogEntry) => boolean = () => false) =>
     rankCatalogMatches(

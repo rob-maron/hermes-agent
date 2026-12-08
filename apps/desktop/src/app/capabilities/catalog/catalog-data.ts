@@ -45,6 +45,9 @@ export interface CatalogEntry {
   locked?: boolean
   /** Installed skill's use count (skills only). */
   usage?: number
+  /** How many of the serving source's users use it, as a plugin-served row reports (skills only).
+   *  Catalog cards and "Most used" rank by it; `usage` stays this profile's own count. */
+  sourceUsage?: number
   /** Installed entry with a newer upstream version. */
   updateAvailable?: boolean
   updatedAt?: string
@@ -92,6 +95,9 @@ function webUrl(value: unknown): string | null {
  *  slugs read as words (`software-development` → `Software Development`). */
 export const catalogLabel = (value: string) =>
   value.includes('.') ? value : value.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+
+/** The count a catalog card shows and "Most used" ranks by: the source's, when it reports one. */
+export const shownUsage = (entry: CatalogEntry) => entry.sourceUsage ?? entry.usage
 
 /** The author line beside the source badge: empty when there is no author or it would only repeat the badge.
  *  A provider row's badge is its provider label (`catalog-metadata.tsx`), so that label counts as the badge too. */
@@ -150,6 +156,8 @@ function catalogSignals(kind: CatalogKind, row: any) {
     addedAt: isoDate(row.addedAt),
     updatedAt: isoDate(row.updatedAt),
     stars: typeof row.stars === 'number' && Number.isFinite(row.stars) ? row.stars : null,
+    // A plugin-served row may say how many of its source's users use it.
+    ...(typeof row.usage === 'number' && Number.isFinite(row.usage) && row.usage >= 0 ? { sourceUsage: row.usage } : {}),
     featured: typeof row.featured === 'number' && row.featured > 0 ? row.featured : curatedFeaturedRank(kind, row)
   }
 }

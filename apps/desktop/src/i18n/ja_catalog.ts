@@ -73,7 +73,9 @@ export const jaCatalog = {
   provider: {
     review: (action: string) => `${action}を確認`,
     confirm: (action: string) => `${action}を確定`,
-    actions: { install: 'インストール', update: '更新', uninstall: 'アンインストール' },
+    actions: { install: 'インストール', update: '更新', uninstall: 'アンインストール', share: '共有' },
+    shareTo: source => `${source} に共有`,
+    shareFrom: '共有元',
     managed: 'このソースからインストールされています。ローカルで編集できます。ローカルで変更がある場合、更新や削除の前に確認します。',
     loading: 'ソースを読み込み中…',
     empty: 'このソースに一致するスキルはありません。',

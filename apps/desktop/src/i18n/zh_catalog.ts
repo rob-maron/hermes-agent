@@ -71,7 +71,9 @@ export const zhCatalog = {
   provider: {
     review: (action: string) => `审查${action}`,
     confirm: (action: string) => `确认${action}`,
-    actions: { install: '安装', update: '更新', uninstall: '卸载' },
+    actions: { install: '安装', update: '更新', uninstall: '卸载', share: '共享' },
+    shareTo: source => `共享到 ${source}`,
+    shareFrom: '共享来源',
     managed: '从此来源安装。可以在本地编辑。如有本地更改，更新或删除前会先确认。',
     loading: '正在加载来源…',
     empty: '此来源没有匹配的技能。',

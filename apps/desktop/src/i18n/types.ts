@@ -1957,6 +1957,8 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
     bulkUpdated: (count: number) => string
     bulkNoChange: string
     usageCount: (count: number | string) => string
+    /** A plugin-served source's count: how many of its users used the skill recently. */
+    sourceUsers: (count: number) => string
     provenance: Record<'agent' | 'bundled' | 'hub', string>
     emptyNoneFound: (noun: string) => string
     emptyNothingMatches: (query: string) => string

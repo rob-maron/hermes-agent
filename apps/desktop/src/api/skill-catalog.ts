@@ -3,7 +3,7 @@ import type { SkillHubResult } from '@/types/hermes'
 import type { CatalogAction, CatalogOperation, CatalogPreview, CatalogProvider, CatalogReview } from '@/types/skill-catalog'
 
 export interface ProviderSearchPage {
-  results: (SkillHubResult & { provider?: CatalogProvider })[]
+  results: (SkillHubResult & { provider?: CatalogProvider; category?: string | null; usage?: number | null })[]
   next_cursor?: string | null
   timed_out?: string[]
   provider_errors?: { source: string; code: string; message: string }[]

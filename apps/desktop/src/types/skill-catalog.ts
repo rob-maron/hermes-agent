@@ -1,4 +1,5 @@
-export type CatalogAction = 'install' | 'update' | 'uninstall'
+/** `share` offers one of the profile's own skills to a source; entries only ever offer the other three. */
+export type CatalogAction = 'install' | 'update' | 'uninstall' | 'share'
 export type ManagedState = 'not_installed' | 'installed' | 'removed' | 'unmanaged_local' | 'pending' | 'unavailable'
 
 export interface CatalogProvider {
@@ -19,6 +20,8 @@ export interface CatalogSource {
   provider: { id: string; plugin_id: string }
   state: 'ready' | 'hidden' | 'sign_in_required' | 'unavailable'
   message: string
+  /** The source accepts the profile's own skills (the share action). Absent on older backends. */
+  shares?: boolean
 }
 
 export interface CatalogFile {
@@ -68,7 +71,7 @@ export interface CatalogOperation {
   identifier: string
   action: CatalogAction
   state: 'pending' | 'completed' | 'failed' | 'unknown'
-  outcome: 'installed' | 'updated' | 'uninstalled' | 'unchanged' | 'refused' | null
+  outcome: 'installed' | 'updated' | 'uninstalled' | 'shared' | 'unchanged' | 'refused' | null
   managed_state: ManagedState
   message: string
   installation_revision: string | null

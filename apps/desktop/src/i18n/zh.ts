@@ -2159,6 +2159,7 @@ export const zhOverrides = {
     bulkUpdated: count => `已为新会话更新 ${count} 项。`,
     bulkNoChange: '没有需要更改的内容。',
     usageCount: count => `已使用 ${count} 次`,
+    sourceUsers: count => `${count} 人使用过`,
     provenance: {
       agent: '习得',
       bundled: '内置',

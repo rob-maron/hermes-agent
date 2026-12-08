@@ -101,5 +101,8 @@ export function useProviderAction(profile: ProfileScope) {
     select(null)
   }
 
-  return { state, begin, confirm, resume, close }
+  // A share offers one of the profile's own skills to a source: the item is the local skill's name.
+  const share = (source: string, skillName: string) => review(`${source}:${skillName}`, 'share')
+
+  return { state, begin, share, confirm, resume, close }
 }

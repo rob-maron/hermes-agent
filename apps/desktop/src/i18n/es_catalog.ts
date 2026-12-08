@@ -5,7 +5,9 @@ export const esCatalog = {
   provider: {
     review: (action: string) => `Revisar ${action}`,
     confirm: (action: string) => `Confirmar ${action}`,
-    actions: { install: 'la instalación', update: 'la actualización', uninstall: 'la desinstalación' },
+    actions: { install: 'la instalación', update: 'la actualización', uninstall: 'la desinstalación', share: 'la publicación' },
+    shareTo: source => `Compartir en ${source}`,
+    shareFrom: 'Compartido desde',
     managed: 'Instalado desde esta fuente. Puedes editarlo localmente. Si tienes cambios locales, actualizar o eliminar pide confirmación primero.',
     loading: 'Cargando la fuente…',
     empty: 'Esta fuente no tiene skills que coincidan.',

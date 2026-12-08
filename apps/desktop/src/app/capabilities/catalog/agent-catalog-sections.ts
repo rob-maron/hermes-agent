@@ -9,7 +9,7 @@ export const BUILT_IN_PREVIEW = 7
 export const AVAILABLE_PREVIEW = 8
 
 export interface AgentCatalogSection {
-  id: 'built-in' | 'added' | 'on-agent' | 'in-app' | 'available'
+  id: 'yours' | `source:${string}` | 'added' | 'built-in' | 'on-agent' | 'in-app' | 'available'
   title: string
   /** The note under the title, given how many rows the card shows of how many. */
   describe: (shown: number, total: number) => string
@@ -23,15 +23,23 @@ interface SectionInput {
   entries: CatalogEntry[]
   isInstalled: (entry: CatalogEntry) => boolean
   copy: AgentCapabilityCopy
+  /** Plugin-served sources by id: skills installed from one get a section under its own name. */
+  sources?: Record<string, string>
 }
 
 const builtIn = (entry: CatalogEntry) => entry.source === 'built-in'
+/** The agent's own skills: what Hermes learned and what the user wrote (`local` rows); the rest came from a catalog. */
+const own = (entry: CatalogEntry) => entry.source === 'local'
+const fromSource = (entry: CatalogEntry) => Boolean(entry.provider)
 // Installed packages carry their half: desktop-only ones are app-wide (plugins-tab.tsx installedEntries).
 const appWide = (entry: CatalogEntry) => entry.category === 'desktop'
 
-/** One agent's catalog split the way Figma reads it: Skills are Built in / Added from the library /
- *  Not added; Plugins are On this agent / Runs in the app / Not added. Empty sections drop out. */
-export function agentCatalogSections({ kind, entries, isInstalled, copy }: SectionInput): AgentCatalogSection[] {
+/** One agent's catalog by origin. Skills: the agent's own, one section per plugin-served source
+ *  (titled by the source), what came from the catalog, then Built in (which every agent has, so it
+ *  comes last);
+ *  Plugins: On this agent / Runs in the app. Not added (the library) closes both, unless the page
+ *  lists installed entries only. Empty sections drop out. */
+export function agentCatalogSections({ kind, entries, isInstalled, copy, sources }: SectionInput): AgentCatalogSection[] {
   const installed = entries.filter(isInstalled)
   const available = entries.filter(entry => !isInstalled(entry))
 
@@ -46,17 +54,31 @@ export function agentCatalogSections({ kind, entries, isInstalled, copy }: Secti
     kind === 'skills'
       ? [
           {
+            id: 'yours',
+            title: copy.skills.yours,
+            describe: () => copy.skills.yoursDesc,
+            entries: installed.filter(own)
+          },
+          ...Object.entries(sources ?? {}).map(
+            ([id, label]): AgentCatalogSection => ({
+              id: `source:${id}`,
+              title: label,
+              describe: () => copy.skills.sourceDesc,
+              entries: installed.filter(entry => fromSource(entry) && entry.source === id)
+            })
+          ),
+          {
+            id: 'added',
+            title: copy.skills.added,
+            describe: () => copy.skills.addedDesc,
+            entries: installed.filter(entry => !builtIn(entry) && !own(entry) && !fromSource(entry))
+          },
+          {
             id: 'built-in',
             title: copy.skills.builtIn,
             describe: copy.skills.builtInDesc,
             entries: installed.filter(builtIn),
             preview: BUILT_IN_PREVIEW
-          },
-          {
-            id: 'added',
-            title: copy.skills.added,
-            describe: () => copy.skills.addedDesc,
-            entries: installed.filter(entry => !builtIn(entry))
           },
           notAdded
         ]
@@ -79,9 +101,10 @@ export function agentCatalogSections({ kind, entries, isInstalled, copy }: Secti
   return sections.filter(section => section.entries.length > 0)
 }
 
-/** A row's tags: a skill's category, a plugin's provenance (895:14967, 895:16810). */
-export function agentCatalogTags(kind: CatalogKind, entry: CatalogEntry): string[] {
-  const tag = kind === 'skills' ? entry.categoryLabel : entry.source && catalogLabel(entry.source)
+/** A row's tags: a skill's category, then its activity once it has some; a plugin's source (895:14967, 895:16810). */
+export function agentCatalogTags(kind: CatalogKind, entry: CatalogEntry, uses?: (count: number) => string): string[] {
+  const tag = kind === 'skills' ? entry.categoryLabel && catalogLabel(entry.categoryLabel) : entry.source && catalogLabel(entry.source)
+  const used = kind === 'skills' && uses && entry.usage ? [uses(entry.usage)] : []
 
-  return tag ? [tag] : []
+  return [...(tag ? [tag] : []), ...used]
 }

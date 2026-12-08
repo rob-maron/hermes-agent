@@ -83,6 +83,7 @@ export const zhHantCapabilities = {
     bulkUpdated: count => `已為新工作階段更新 ${count} 項。`,
     bulkNoChange: '沒有需要變更的內容。',
     usageCount: count => `已使用 ${count} 次`,
+    sourceUsers: count => `${count} 人使用過`,
     provenance: {
       agent: '已學習',
       bundled: '內建',

@@ -78,7 +78,8 @@ export const arCapabilities = {
     toolsetEnabled: 'تم تفعيل مجموعة الأدوات',
     toolsetDisabled: 'تم تعطيل مجموعة الأدوات',
     appliesToNewSessions: name => `ينطبق على الجلسات الجديدة في ${name}`,
-    failedToUpdate: name => `فشل تحديث ${name}`
+    failedToUpdate: name => `فشل تحديث ${name}`,
+    sourceUsers: count => `استخدمها ${count} من الأشخاص`
   },
   agents: {
     extendedTranscript: 'سجل موسّع',

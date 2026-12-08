@@ -14,7 +14,9 @@
 .catalog-search-header,
 .catalog-filter-bar,
 .catalog-filtered-results,
-.catalog-discovery {
+.catalog-discovery,
+.capabilities-page-column,
+.capabilities-subnav {
   width: 100%;
   /* The redesigned page frame narrows the column (page-search-shell.css); classic keeps 1228px. */
   max-width: var(--page-content-max-width, 1228px);
@@ -73,9 +75,22 @@
   .catalog-search-header,
   .catalog-filter-bar,
   .catalog-filtered-results,
-  .catalog-discovery {
+  .catalog-discovery,
+  .capabilities-page-column,
+  .capabilities-subnav {
     padding-inline: 12px;
   }
+}
+
+/* The Skills tab's Your skills / Discover switch: its own row at the top of the page column, in the
+   same place in both views. */
+.capabilities-subnav {
+  padding-top: var(--capabilities-gap-lead);
+}
+
+.capabilities-page-column {
+  padding-top: var(--capabilities-gap-lead);
+  padding-bottom: 48px;
 }
 
 /* ── Agent › Settings capability pages (Figma 895:13886, 895:14967, 895:15892, 895:16810) ──────

@@ -534,6 +534,42 @@ it.each(['skills', 'plugins'] as const)('supports compact agent facet filtering 
   }
 })
 
+describe('agent skill lists', () => {
+  // The library's Your skills list (in the Capabilities frame) vs an agent's settings, with the flags each passes.
+  function renderList(library: boolean) {
+    queryClient.setQueryData(['public-catalog', 'skills'], [])
+    const [notes] = parseCatalog('skills', [{ name: 'notes', identifier: 'notes', source: 'local', category: 'productivity', description: 'Notes' }])
+
+    return render(
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <PageSearchShell onSearchChange={() => {}} searchPlaceholder="Search catalog" searchValue="">
+            <CatalogBrowser
+              agentLayout
+              installedEntries={[{ ...notes, usage: 22 }]}
+              installedOnly={library}
+              isInstalled={() => true}
+              kind="skills"
+              onInstall={vi.fn()}
+              pageFrame={library}
+            />
+          </PageSearchShell>
+        </QueryClientProvider>
+      </MemoryRouter>
+    )
+  }
+
+  it("shows a skill's activity in the library, not in an agent's settings", async () => {
+    renderList(true)
+    expect(await screen.findByText('Activity 22')).toBeTruthy()
+    cleanup()
+
+    renderList(false)
+    expect(await screen.findByText('notes')).toBeTruthy()
+    expect(screen.queryByText('Activity 22')).toBeNull()
+  })
+})
+
 const openSortMenu = () =>
   fireEvent.pointerDown(screen.getByRole('button', { name: 'Sort by' }), { button: 0, pointerType: 'mouse' })
 

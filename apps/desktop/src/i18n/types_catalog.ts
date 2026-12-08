@@ -89,7 +89,11 @@ export interface CatalogTranslations {
   provider: {
     review: (action: string) => string
     confirm: (action: string) => string
-    actions: Record<'install' | 'update' | 'uninstall', string>
+    actions: Record<'install' | 'update' | 'uninstall' | 'share', string>
+    /** A My skills row's button that offers one of the agent's own skills to a source. */
+    shareTo: (source: string) => string
+    /** The review's line naming the local skill a share reads from. */
+    shareFrom: string
     managed: string
     loading: string
     empty: string

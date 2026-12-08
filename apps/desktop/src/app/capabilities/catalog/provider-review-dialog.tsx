@@ -43,7 +43,7 @@ function ReviewPlan({ review, busy, onConfirm }: { review: CatalogReview; busy: 
 
   return <>
     <p>{t.catalog.version}: {review.version}</p>
-    <p>{t.catalog.installTo}: {review.target_relative_path}</p>
+    <p>{review.action === 'share' ? c.shareFrom : t.catalog.installTo}: {review.target_relative_path}</p>
     <ul>{review.files.map(file => <li key={file.path}><code>{file.path}</code> · {file.change} · {file.size}</li>)}</ul>
     <ReviewFindings acknowledged={acknowledged} busy={busy} onAcknowledge={setAcknowledged} review={review} />
     {expired && <p role="alert">{c.changed}</p>}

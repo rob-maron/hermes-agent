@@ -91,7 +91,9 @@ export const enCatalog: CatalogTranslations = {
   provider: {
     review: (action: string) => `Review ${action}`,
     confirm: (action: string) => `Confirm ${action}`,
-    actions: { install: 'install', update: 'update', uninstall: 'uninstall' },
+    actions: { install: 'install', update: 'update', uninstall: 'uninstall', share: 'share' },
+    shareTo: source => `Share to ${source}`,
+    shareFrom: 'Shared from',
     managed: 'Installed from this source. You can edit it locally. If you have local edits, an update or removal asks first.',
     loading: 'Loading source…',
     empty: 'This source has no matching skills.',

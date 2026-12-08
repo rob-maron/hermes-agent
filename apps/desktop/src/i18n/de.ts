@@ -2560,6 +2560,7 @@ export const deOverrides = {
     bulkUpdated: count => `${count} ${count === 1 ? 'Element' : 'Elemente'} für neue Sessions aktualisiert.`,
     bulkNoChange: 'Nichts zu ändern.',
     usageCount: count => `${count}× verwendet`,
+    sourceUsers: count => `von ${count} ${count === 1 ? 'Person' : 'Personen'} verwendet`,
     provenance: {
       agent: 'Gelernt',
       bundled: 'Integriert',

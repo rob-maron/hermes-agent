@@ -57,6 +57,26 @@ function providerInstall(skill: SkillInfo, verdict: ProviderUpdateVerdict, updat
   return { management: { ...management, actions: (management.actions ?? []).filter(action => action !== 'update') }, updateAvailable: false }
 }
 
+/** The installed entries plus each plugin-served row this profile hasn't installed. An installed
+ *  row stays this profile's entry but takes its source's reported usage and category (its folder is
+ *  the plugin's install layout, not a category), so it ranks and files with the rest of its source. */
+export function withSourceEntries(catalog: { entries: CatalogEntry[]; skillsById: Map<string, unknown> }, sourceEntries: CatalogEntry[]) {
+  if (!sourceEntries.length) { return catalog.entries }
+  const rows = new Map(sourceEntries.map(entry => [entry.id, entry]))
+
+  const entries = catalog.entries.map(entry => {
+    const row = rows.get(entry.id)
+
+    return row ? {
+      ...entry,
+      ...(row.sourceUsage === undefined ? {} : { sourceUsage: row.sourceUsage }),
+      ...(row.category === 'uncategorized' ? {} : { category: row.category, categoryLabel: row.categoryLabel })
+    } : entry
+  })
+
+  return [...entries, ...sourceEntries.filter(entry => !catalog.skillsById.has(entry.id))]
+}
+
 export function buildSkillCatalog(skills: SkillInfo[], hubData: SkillHubSourcesResponse | undefined, officialData: { skills: OfficialSkillInfo[] } | undefined, updatesData: SkillHubUpdatesResponse | undefined, sources: CatalogSource[]) {
   const registeredSources = new Set(sources.map(source => source.id))
 

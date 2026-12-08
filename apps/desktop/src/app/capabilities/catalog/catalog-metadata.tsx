@@ -9,7 +9,7 @@ import { useI18n } from '@/i18n'
 import { CheckCircle2 } from '@/lib/icons'
 import { fmtDateTime, relativeTime } from '@/lib/time'
 
-import { type CatalogEntry, catalogLabel } from './catalog-data'
+import { type CatalogEntry, catalogLabel, shownUsage } from './catalog-data'
 
 /** Trust tiers read at a glance (same tones as the installed-plugin pill); the rest stay muted. */
 const SOURCE_TONE: Record<string, 'default' | 'success'> = { official: 'default', verified: 'success' }
@@ -67,11 +67,16 @@ function CatalogUpdateBadge() {
 export function CatalogRating({ entry }: { entry: CatalogEntry }) {
   const { t } = useI18n()
 
-  if ((entry.usage ?? 0) > 0) {
+  const usage = shownUsage(entry) ?? 0
+
+  if (usage > 0) {
+    // A source's count is people (how many of its users use it); a profile's own is uses.
+    const label = entry.sourceUsage === undefined ? t.skills.usageCount(usage) : t.skills.sourceUsers(usage)
+
     return (
-      <span className="flex shrink-0 items-center gap-0.5 text-[0.65rem] text-(--ui-text-tertiary)" title={t.skills.usageCount(entry.usage!)}>
+      <span className="flex shrink-0 items-center gap-0.5 text-[0.65rem] text-(--ui-text-tertiary)" title={label}>
         <Codicon name="pulse" size="0.65rem" />
-        {compactNumber(entry.usage!)}
+        {compactNumber(usage)}
       </span>
     )
   }

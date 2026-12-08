@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 
 import { capabilityScoped } from '@/api/client'
+import { Button } from '@/components/ui/button'
 import { Loader } from '@/components/ui/loader'
 import { getOfficialSkills, type ProfileScope, profileScopeKey } from '@/hermes'
 import { useI18n } from '@/i18n'
@@ -12,6 +13,7 @@ import { usePortalShell } from '@/store/shell-variant'
 import type { SkillHubSourcesResponse, SkillInfo } from '@/types/hermes'
 import type { CatalogSource } from '@/types/skill-catalog'
 
+import { isEditableProvenance } from '../skills/skill-provenance'
 import { skillSearchTerms } from '../skills/skills-data'
 
 import { CatalogAlert } from './catalog-alert'
@@ -21,12 +23,17 @@ import { useProviderAction } from './provider-action'
 import { useProviderCatalog, useProviderUpdates } from './provider-catalog'
 import { ProviderActions, ProviderDetail, ProviderNotices } from './provider-detail'
 import { ProviderReviewDialog } from './provider-review-dialog'
-import { buildSkillCatalog } from './skill-catalog-data'
+import { buildSkillCatalog, withSourceEntries } from './skill-catalog-data'
+import { type SkillsView, SkillsViewSwitch } from './skills-view'
 import { bootstrapKey, sourceLifecycle } from './source-lifecycle'
 
 interface SkillCatalogProps {
   skills: SkillInfo[]
   agentLayout?: boolean
+  /** List the agent's own skills only (no library rows, no library fetch); see CatalogBrowser. */
+  installedOnly?: boolean
+  /** The agent list sits in the Capabilities page frame; see CatalogBrowser. */
+  pageFrame?: boolean
   profile: ProfileScope
   query?: string
   onQueryChange?: (value: string) => void
@@ -40,6 +47,9 @@ interface SkillCatalogProps {
   onDetailExit?: () => void
   renderInstalledDetail: (skill: SkillInfo, inDialog?: boolean) => ReactNode
   renderInstalledAction?: (skill: SkillInfo, surface?: 'detail' | 'item') => ReactNode | false
+  /** The redesigned page's view, with its switch; absent where the page has one layout. */
+  view?: SkillsView
+  onViewChange?: (next: SkillsView) => void
 }
 
 /** The profile's installed skills as catalog rows, with the lookups the browser matches the public
@@ -93,8 +103,20 @@ const providerSourceLabels = memoArgs((sources: CatalogSource[]) =>
   sources.length ? Object.fromEntries(sources.map(source => [source.id, source.label])) : undefined
 )
 
+/** The offered sources as one view: their ids (a stable list, for the browser's source filter) and
+ *  the switch label, which is the source's own name. */
+const sourcesView = memoArgs((sources: CatalogSource[]) => ({
+  ids: sources.map(source => source.id),
+  label: sources.length ? sources.map(source => source.label).join(' · ') : null
+}))
+
+/** Sources that take the profile's own skills right now. */
+const sharingSources = memoArgs((sources: CatalogSource[]) =>
+  sources.filter(source => source.state === 'ready' && source.shares === true)
+)
+
 const supplementalEntries = memoArgs((catalog: ReturnType<typeof installedSkillCatalog>, ...entries: CatalogEntry[]) =>
-  entries.length ? [...catalog.entries, ...entries.filter(entry => !catalog.skillsById.has(entry.id))] : catalog.entries
+  withSourceEntries(catalog, entries)
 )
 
 interface HubIdentityLoadingProps extends Pick<SkillCatalogProps, 'installedPending' | 'notice'> {
@@ -125,6 +147,8 @@ export function SkillCatalog(props: SkillCatalogProps) {
 function ScopedSkillCatalog({
   skills,
   agentLayout,
+  installedOnly,
+  pageFrame,
   profile,
   query,
   onQueryChange,
@@ -137,7 +161,9 @@ function ScopedSkillCatalog({
   onDetailEscape,
   onDetailExit,
   renderInstalledDetail,
-  renderInstalledAction
+  renderInstalledAction,
+  view,
+  onViewChange
 }: SkillCatalogProps) {
   const { t } = useI18n()
   const h = t.skills.hub
@@ -256,8 +282,19 @@ function ScopedSkillCatalog({
       })
   }
 
+  const offered = sourcesView(providerSources)
+  // Sharing lives in the library; an agent's settings list only what that agent may use.
+  const sharing = agentLayout && !pageFrame ? [] : sharingSources(providerSources)
+  // A sources view whose sources were all retired falls back to the catalog.
+  const shownView = view === 'sources' && !offered.label ? 'discover' : view
+
   return (
     <>
+    {view && onViewChange && (
+      <div className="capabilities-subnav">
+        <SkillsViewSwitch onChange={onViewChange} sourcesLabel={offered.label} value={shownView ?? 'yours'} />
+      </div>
+    )}
     {providerAction.state && <ProviderReviewDialog controller={providerAction} key={`${providerAction.state.identifier}:${providerAction.state.action}`} />}
     <CatalogBrowser
       actions={actions}
@@ -265,6 +302,7 @@ function ScopedSkillCatalog({
       detailSuppressed={!!providerAction.state}
       drilldownActive={drilldownActive}
       installedEntries={supplementalEntries(catalog, ...providers.entries)}
+      installedOnly={installedOnly}
       installedPending={installedPending || identityPending}
       isInstalled={catalog.isInstalled}
       isInstalling={entry => installing.has(installIdentifier(entry) ?? '')}
@@ -304,7 +342,9 @@ function ScopedSkillCatalog({
       onDetailExit={onDetailExit}
       onDrilldownChange={onDrilldownChange}
       onInstall={install}
+      onlySources={shownView === 'sources' ? offered.ids : undefined}
       onQueryChange={onQueryChange}
+      pageFrame={pageFrame}
       query={query}
       renderDetailPane={entry => {
         const skill = catalog.skillsById.get(entry.id)
@@ -315,7 +355,29 @@ function ScopedSkillCatalog({
         if (entry.provider) { return <ProviderActions disabled={!!providerAction.state} entry={entry} onAction={(item, action) => void providerAction.begin(item, action)} /> }
         const skill = catalog.skillsById.get(entry.id)
 
-        return skill && !skill.provider && renderInstalledAction ? renderInstalledAction(skill, surface) : null
+        if (!skill || skill.provider) { return null }
+
+        const own = renderInstalledAction ? renderInstalledAction(skill, surface) : null
+
+        // The agent's own skills (the editable ones: not built in, not from a catalog) can be offered to a source that takes shares.
+        if (!sharing.length || !isEditableProvenance(skill.provenance)) { return own }
+
+        return (
+          <span className="inline-flex items-center gap-2">
+            {sharing.map(source => (
+              <Button
+                disabled={!!providerAction.state}
+                key={source.id}
+                onClick={() => void providerAction.share(source.id, skill.name)}
+                size="xs"
+                variant="outline"
+              >
+                {t.catalog.provider.shareTo(source.label)}
+              </Button>
+            ))}
+            {own}
+          </span>
+        )
       }}
       renderInstalledDetail={(entry, inDialog) => {
         if (entry.provider) { return <ProviderDetail entry={entry} key={entry.id} profile={profile} /> }

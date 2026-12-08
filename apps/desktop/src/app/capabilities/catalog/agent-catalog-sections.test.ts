@@ -11,22 +11,35 @@ const entry = (id: string, patch: Partial<CatalogEntry> = {}) =>
   ({ id, name: id, source: 'community', category: 'general', categoryLabel: 'General', ...patch }) as CatalogEntry
 
 describe('agentCatalogSections', () => {
-  it('splits an agent’s skills into built in, added from the catalog and not added, dropping empty ones', () => {
-    const installed = new Set(['notion', 'honcho'])
+  it('splits an agent’s skills into yours, a section per source, the catalog, built in and not added', () => {
+    const installed = new Set(['notes', 'standup', 'notion', 'honcho', 'call-summary'])
+
+    const team = { id: 'team', plugin_id: 'cw', label: 'Team', version: '1', author: null,
+      managed_state: 'installed' as const, scan_verdict: 'safe' as const, actions: [] }
 
     const sections = agentCatalogSections({
       kind: 'skills',
       copy,
-      entries: [entry('notion', { source: 'built-in' }), entry('honcho'), entry('dynamic-workflow')],
-      isInstalled: item => installed.has(item.id)
+      entries: [
+        entry('notes', { source: 'local' }),
+        entry('standup', { source: 'local' }),
+        entry('notion', { source: 'built-in' }),
+        entry('honcho'),
+        entry('call-summary', { source: 'plugin.team', provider: team }),
+        entry('dynamic-workflow')
+      ],
+      isInstalled: item => installed.has(item.id),
+      sources: { 'plugin.team': 'Team' }
     })
 
     expect(sections.map(section => [section.title, section.entries.map(item => item.id)])).toEqual([
+      ['Yours', ['notes', 'standup']],
+      ['Team', ['call-summary']],
+      ['Added from the Marketplace', ['honcho']],
       ['Built in', ['notion']],
-      ['Added from the catalog', ['honcho']],
       ['Not added to this agent', ['dynamic-workflow']]
     ])
-    expect(sections[0]!.describe(7, 58)).toBe('Ship with every agent. Showing 7 of 58.')
+    expect(sections[3]!.describe(7, 58)).toBe('Ship with every agent. Showing 7 of 58.')
   })
 
   it('keeps app-wide desktop plugins apart from the agent’s own copies', () => {
@@ -45,6 +58,14 @@ describe('agentCatalogSections', () => {
 
   it('tags skills with their category and plugins with their provenance', () => {
     expect(agentCatalogTags('skills', entry('pdf', { categoryLabel: 'Productivity' }))).toEqual(['Productivity'])
+    expect(agentCatalogTags('skills', entry('pdf', { categoryLabel: 'Productivity', usage: 22 }), copy.skills.uses)).toEqual([
+      'Productivity',
+      'Activity 22'
+    ])
+    expect(agentCatalogTags('skills', entry('pdf', { categoryLabel: 'Productivity', usage: 0 }), copy.skills.uses)).toEqual([
+      'Productivity'
+    ])
+    expect(agentCatalogTags('skills', entry('pdf', { categoryLabel: 'software-development' }))).toEqual(['Software Development'])
     expect(agentCatalogTags('plugins', entry('kanban', { source: 'official' }))).toHaveLength(1)
   })
 })

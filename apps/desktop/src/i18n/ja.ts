@@ -1513,6 +1513,7 @@ export const jaOverrides = {
     bulkUpdated: count => `${count} 件を新しいセッション向けに更新しました。`,
     bulkNoChange: '変更するものはありません。',
     usageCount: count => `${count} 回使用`,
+    sourceUsers: count => `${count} 人が使用`,
     provenance: {
       agent: '学習済み',
       bundled: '組み込み',

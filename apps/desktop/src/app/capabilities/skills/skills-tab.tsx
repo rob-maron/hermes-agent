@@ -18,6 +18,7 @@ import { DetailPane, ListStripMenu, type ListStripMenuToggle } from '../../maste
 import { CatalogAlert } from '../catalog/catalog-alert'
 import { CatalogSwitch } from '../catalog/catalog-switch'
 import { SkillCatalog } from '../catalog/skill-catalog'
+import { useSkillsLayout } from '../catalog/skills-view'
 import { UpdateSkillsButton } from '../catalog/update-skills-button'
 
 import { SkillDetail } from './skill-detail'
@@ -62,6 +63,9 @@ function ScopedSkillsTab({
   // The redesign paints the catalog's frame at once; its add buttons wait for the installed list
   // (disabled), so a spinner above the feed would only push the page down when it goes.
   const redesign = usePortalShell()
+  // The redesigned Capabilities page opens Skills on the agent's own list, with Discover and any
+  // plugin-served source a switch away; an agent's settings keep their own layout.
+  const layout = useSkillsLayout(redesign, agentLayout)
   const mounted = useRef(true)
   const mutationBusy = useRef(false)
   const editorRequest = useRef(0)
@@ -321,8 +325,9 @@ function ScopedSkillsTab({
             )}
           </>
         }
-        agentLayout={agentLayout}
+        agentLayout={layout.agentLayout}
         drilldownActive={drilldownActive}
+        installedOnly={layout.installedOnly}
         installedPending={installedPending || Boolean(installedError)}
         notice={notice}
         onDetailEscape={() => {
@@ -337,6 +342,8 @@ function ScopedSkillsTab({
         onDetailExit={closeSkillEditor}
         onDrilldownChange={onDrilldownChange}
         onQueryChange={onQueryChange}
+        onViewChange={layout.onViewChange}
+        pageFrame={layout.pageFrame}
         profile={profile}
         query={query}
         renderDetailPane={skill =>
@@ -357,8 +364,11 @@ function ScopedSkillsTab({
           // Inside the detail view the interactive Lock/Locked toggle lives in SkillDetail;
           // never place an inert padlock glyph in the dialog title row beside Close.
           const showIndicator = surface !== 'detail' && Boolean(skill.locked)
+          // Where switches are off (the redesign's page, where agents' settings own them), the
+          // state still shows: a skill that is off says so.
+          const showOff = surface !== 'detail' && !agentControls && !skill.enabled
 
-          if (!showIndicator && !agentControls) {
+          if (!showIndicator && !showOff && !agentControls) {
             return false
           }
 
@@ -373,6 +383,11 @@ function ScopedSkillsTab({
                   title={t.skills.lockHint}
                 >
                   <Lock className="size-3.5" />
+                </span>
+              )}
+              {showOff && (
+                <span className="text-xs text-(--ui-text-tertiary)" data-slot="skill-off-indicator">
+                  {t.common.off}
                 </span>
               )}
               {agentControls && (
@@ -428,6 +443,7 @@ function ScopedSkillsTab({
           )
         }}
         skills={skills}
+        view={layout.view}
       />
       {archiveTarget && (
         <ArchiveSkillConfirmDialog

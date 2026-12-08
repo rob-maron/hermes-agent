@@ -5,7 +5,9 @@ export const frCatalog = {
   provider: {
     review: (action: string) => `Vérifier ${action}`,
     confirm: (action: string) => `Confirmer ${action}`,
-    actions: { install: 'l’installation', update: 'la mise à jour', uninstall: 'la désinstallation' },
+    actions: { install: 'l’installation', update: 'la mise à jour', uninstall: 'la désinstallation', share: 'le partage' },
+    shareTo: source => `Partager vers ${source}`,
+    shareFrom: 'Partagé depuis',
     managed: 'Installé depuis cette source. Vous pouvez le modifier localement. Si vous avez des modifications locales, une mise à jour ou une suppression demande d’abord confirmation.',
     loading: 'Chargement de la source…',
     empty: 'Cette source ne contient aucune compétence correspondante.',

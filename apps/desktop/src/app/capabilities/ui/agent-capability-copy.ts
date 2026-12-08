@@ -28,6 +28,17 @@ export interface AgentCapabilityCopy {
     builtInDesc: (shown: number, total: number) => string
     added: string
     addedDesc: string
+    /** A plugin-served source's section on an agent's list; its title is the source's name. */
+    sourceDesc: string
+    /** A skill's activity on its row (loads, views and edits together, as Hermes counts them; shown once
+     *  there is some). A load counts as both a view and a use, so this is not a count of uses. */
+    uses: (count: number) => string
+    /** The agent's own skills: what Hermes learned and what the user wrote or pointed it at. */
+    yours: string
+    yoursDesc: string
+    /** The Capabilities page's Skills views: the agent's own list, and the catalog. */
+    viewYours: string
+    viewMarketplace: string
   }
   connectors: {
     bannerTitle: string
@@ -74,12 +85,18 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
         `${count} ${count === 1 ? 'skill' : 'skills'} on for this agent. Turn off any it shouldn’t use.`,
       bannerTitle: 'Give this agent new expertise',
       bannerBody: count => `${count} ready-made skills, one click to add.`,
-      browse: 'Browse the skill catalog',
+      browse: 'Browse the Marketplace',
       builtIn: 'Built in',
       builtInDesc: (shown, total) =>
         shown < total ? `Ship with every agent. Showing ${shown} of ${total}.` : 'Ship with every agent.',
-      added: 'Added from the catalog',
-      addedDesc: 'Installed for this agent only. Removing one doesn’t affect other agents.'
+      added: 'Added from the Marketplace',
+      addedDesc: 'Installed for this agent only. Removing one doesn’t affect other agents.',
+      sourceDesc: 'Installed from this source, which keeps them up to date.',
+      uses: n => `Activity ${n}`,
+      yours: 'Yours',
+      yoursDesc: 'Skills this agent learned from your chats, or that you wrote. Edit or archive any of them.',
+      viewYours: 'Your skills',
+      viewMarketplace: 'Marketplace'
     },
     connectors: {
       bannerTitle: 'Bring your apps into chat',
@@ -124,12 +141,18 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
         `${count} compétence(s) active(s) pour cet agent. Désactivez celles qu’il ne doit pas utiliser.`,
       bannerTitle: 'Donnez de nouvelles compétences à cet agent',
       bannerBody: count => `${count} compétences prêtes à l’emploi, à ajouter en un clic.`,
-      browse: 'Parcourir les compétences',
+      browse: 'Parcourir le Marketplace',
       builtIn: 'Intégrées',
       builtInDesc: (shown, total) =>
         shown < total ? `Fournies avec chaque agent. ${shown} sur ${total} affichées.` : 'Fournies avec chaque agent.',
-      added: 'Ajoutées depuis le catalogue',
-      addedDesc: 'Installées pour cet agent seulement. En retirer une n’affecte pas les autres agents.'
+      added: 'Ajoutées depuis le Marketplace',
+      addedDesc: 'Installées pour cet agent seulement. En retirer une n’affecte pas les autres agents.',
+      sourceDesc: 'Installées depuis cette source, qui les tient à jour.',
+      uses: n => `Activité ${n}`,
+      yours: 'Les vôtres',
+      yoursDesc: 'Compétences apprises par cet agent dans vos discussions, ou écrites par vous. Modifiez ou archivez-les à volonté.',
+      viewYours: 'Vos compétences',
+      viewMarketplace: 'Marketplace'
     },
     connectors: {
       bannerTitle: 'Amenez vos apps dans la discussion',
@@ -173,12 +196,18 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
       summary: count => `${count} Skills für diesen Agenten an. Schalte ab, was er nicht nutzen soll.`,
       bannerTitle: 'Gib diesem Agenten neues Fachwissen',
       bannerBody: count => `${count} fertige Skills, mit einem Klick hinzugefügt.`,
-      browse: 'Skill-Katalog durchsuchen',
+      browse: 'Marktplatz durchsuchen',
       builtIn: 'Eingebaut',
       builtInDesc: (shown, total) =>
         shown < total ? `Bei jedem Agenten dabei. ${shown} von ${total} angezeigt.` : 'Bei jedem Agenten dabei.',
-      added: 'Aus dem Katalog hinzugefügt',
-      addedDesc: 'Nur für diesen Agenten installiert. Entfernen betrifft keine anderen Agenten.'
+      added: 'Aus dem Marktplatz hinzugefügt',
+      addedDesc: 'Nur für diesen Agenten installiert. Entfernen betrifft keine anderen Agenten.',
+      sourceDesc: 'Aus dieser Quelle installiert, die sie aktuell hält.',
+      uses: n => `Aktivität ${n}`,
+      yours: 'Deine',
+      yoursDesc: 'Skills, die dieser Agent aus deinen Chats gelernt oder die du geschrieben hast. Bearbeite oder archiviere sie jederzeit.',
+      viewYours: 'Deine Skills',
+      viewMarketplace: 'Marktplatz'
     },
     connectors: {
       bannerTitle: 'Hol deine Apps in den Chat',
@@ -222,12 +251,18 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
       summary: count => `${count} habilidades activas para este agente. Desactiva las que no deba usar.`,
       bannerTitle: 'Dale nuevas habilidades a este agente',
       bannerBody: count => `${count} habilidades listas, se añaden con un clic.`,
-      browse: 'Explorar habilidades',
+      browse: 'Explorar el Mercado',
       builtIn: 'Integradas',
       builtInDesc: (shown, total) =>
         shown < total ? `Vienen con cada agente. Mostrando ${shown} de ${total}.` : 'Vienen con cada agente.',
-      added: 'Añadidas desde el catálogo',
-      addedDesc: 'Instaladas solo para este agente. Quitar una no afecta a otros agentes.'
+      added: 'Añadidas desde el Mercado',
+      addedDesc: 'Instaladas solo para este agente. Quitar una no afecta a otros agentes.',
+      sourceDesc: 'Instaladas desde esta fuente, que las mantiene al día.',
+      uses: n => `Actividad ${n}`,
+      yours: 'Tuyas',
+      yoursDesc: 'Habilidades que este agente aprendió de tus chats o que escribiste tú. Edítalas o archívalas cuando quieras.',
+      viewYours: 'Tus habilidades',
+      viewMarketplace: 'Mercado'
     },
     connectors: {
       bannerTitle: 'Trae tus apps al chat',
@@ -271,12 +306,18 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
       summary: count => `このエージェントでオンのスキルは${count}個です。不要なものはオフにします。`,
       bannerTitle: 'このエージェントに新しい専門知識を',
       bannerBody: count => `${count}個の既製スキルをワンクリックで追加できます。`,
-      browse: 'スキルカタログを見る',
+      browse: 'マーケットプレイスを見る',
       builtIn: '組み込み',
       builtInDesc: (shown, total) =>
         shown < total ? `すべてのエージェントに付属。${total}件中${shown}件を表示。` : 'すべてのエージェントに付属。',
-      added: 'カタログから追加',
-      addedDesc: 'このエージェントにだけインストールされています。削除しても他のエージェントには影響しません。'
+      added: 'マーケットプレイスから追加',
+      addedDesc: 'このエージェントにだけインストールされています。削除しても他のエージェントには影響しません。',
+      sourceDesc: 'このソースからインストールされ、ソースが最新の状態に保ちます。',
+      uses: n => `アクティビティ ${n}`,
+      yours: 'あなたのスキル',
+      yoursDesc: 'このエージェントがチャットから習得したスキルと、あなたが作成したスキルです。編集やアーカイブができます。',
+      viewYours: 'あなたのスキル',
+      viewMarketplace: 'マーケットプレイス'
     },
     connectors: {
       bannerTitle: 'アプリをチャットに',
@@ -319,12 +360,18 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
       summary: count => `此智能体已开启 ${count} 个技能。关闭它不该使用的技能。`,
       bannerTitle: '为此智能体增添新专长',
       bannerBody: count => `${count} 个现成技能，一键添加。`,
-      browse: '浏览技能目录',
+      browse: '浏览技能市场',
       builtIn: '内置',
       builtInDesc: (shown, total) =>
         shown < total ? `每个智能体都自带。显示 ${total} 个中的 ${shown} 个。` : '每个智能体都自带。',
-      added: '从目录添加',
-      addedDesc: '仅为此智能体安装。移除不会影响其他智能体。'
+      added: '从市场添加',
+      addedDesc: '仅为此智能体安装。移除不会影响其他智能体。',
+      sourceDesc: '从此来源安装，并由它保持更新。',
+      uses: n => `活跃度 ${n}`,
+      yours: '你的技能',
+      yoursDesc: '此智能体从你的对话中习得的技能，或你编写的技能。可随时编辑或归档。',
+      viewYours: '你的技能',
+      viewMarketplace: '市场'
     },
     connectors: {
       bannerTitle: '把你的应用带进对话',
@@ -367,12 +414,18 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
       summary: count => `此智慧體已開啟 ${count} 個技能。關閉它不該使用的技能。`,
       bannerTitle: '為此智慧體增添新專長',
       bannerBody: count => `${count} 個現成技能，一鍵加入。`,
-      browse: '瀏覽技能目錄',
+      browse: '瀏覽技能市集',
       builtIn: '內建',
       builtInDesc: (shown, total) =>
         shown < total ? `每個智慧體都內附。顯示 ${total} 個中的 ${shown} 個。` : '每個智慧體都內附。',
-      added: '從目錄加入',
-      addedDesc: '僅為此智慧體安裝。移除不會影響其他智慧體。'
+      added: '從市集加入',
+      addedDesc: '僅為此智慧體安裝。移除不會影響其他智慧體。',
+      sourceDesc: '從此來源安裝，並由它保持更新。',
+      uses: n => `活躍度 ${n}`,
+      yours: '你的技能',
+      yoursDesc: '此智慧體從你的對話中習得的技能，或你撰寫的技能。可隨時編輯或封存。',
+      viewYours: '你的技能',
+      viewMarketplace: '市集'
     },
     connectors: {
       bannerTitle: '把你的應用程式帶進對話',
@@ -416,12 +469,18 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
       summary: count => `Включено навыков для этого агента: ${count}. Выключите те, что ему не нужны.`,
       bannerTitle: 'Дайте агенту новые знания',
       bannerBody: count => `Готовых навыков: ${count}, добавляются в один клик.`,
-      browse: 'Открыть каталог навыков',
+      browse: 'Открыть маркетплейс',
       builtIn: 'Встроенные',
       builtInDesc: (shown, total) =>
         shown < total ? `Есть у каждого агента. Показано ${shown} из ${total}.` : 'Есть у каждого агента.',
-      added: 'Добавлены из каталога',
-      addedDesc: 'Установлены только для этого агента. Удаление не затронет других агентов.'
+      added: 'Добавлены из маркетплейса',
+      addedDesc: 'Установлены только для этого агента. Удаление не затронет других агентов.',
+      sourceDesc: 'Установлены из этого источника, который поддерживает их в актуальном состоянии.',
+      uses: n => `Активность: ${n}`,
+      yours: 'Ваши',
+      yoursDesc: 'Навыки, которые агент освоил в ваших чатах или которые написали вы. Их можно изменить или архивировать.',
+      viewYours: 'Ваши навыки',
+      viewMarketplace: 'Маркетплейс'
     },
     connectors: {
       bannerTitle: 'Подключите приложения к чату',
@@ -465,12 +524,18 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
       summary: count => `${count} مهارات مفعّلة لهذا الوكيل. أوقف ما لا ينبغي له استخدامه.`,
       bannerTitle: 'امنح هذا الوكيل خبرة جديدة',
       bannerBody: count => `${count} مهارة جاهزة، تُضاف بنقرة واحدة.`,
-      browse: 'تصفح كتالوج المهارات',
+      browse: 'تصفح السوق',
       builtIn: 'مدمجة',
       builtInDesc: (shown, total) =>
         shown < total ? `تأتي مع كل وكيل. عرض ${shown} من ${total}.` : 'تأتي مع كل وكيل.',
-      added: 'مضافة من الكتالوج',
-      addedDesc: 'مثبتة لهذا الوكيل فقط. إزالة إحداها لا تؤثر في الوكلاء الآخرين.'
+      added: 'مضافة من السوق',
+      addedDesc: 'مثبتة لهذا الوكيل فقط. إزالة إحداها لا تؤثر في الوكلاء الآخرين.',
+      sourceDesc: 'مثبتة من هذا المصدر، وهو يُبقيها محدّثة.',
+      uses: n => `النشاط: ${n}`,
+      yours: 'مهاراتك',
+      yoursDesc: 'مهارات تعلّمها هذا الوكيل من محادثاتك أو كتبتها أنت. عدّلها أو أرشفها متى شئت.',
+      viewYours: 'مهاراتك',
+      viewMarketplace: 'السوق'
     },
     connectors: {
       bannerTitle: 'أحضر تطبيقاتك إلى المحادثة',

@@ -139,7 +139,7 @@ async function renderMarketSkills(props: Partial<Parameters<typeof CapabilitiesV
   await act(async () => {
     result = render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/capabilities?tab=skills']}>
+        <MemoryRouter initialEntries={['/capabilities?tab=skills&view=discover']}>
           <CapabilitiesView surface="capabilities" {...props} />
         </MemoryRouter>
       </QueryClientProvider>

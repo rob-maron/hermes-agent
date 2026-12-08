@@ -2165,6 +2165,7 @@ export const en: Translations = {
     bulkUpdated: count => `Updated ${count} ${count === 1 ? 'item' : 'items'} for new sessions.`,
     bulkNoChange: 'Nothing to change.',
     usageCount: count => `used ${count}×`,
+    sourceUsers: count => `used by ${count} ${count === 1 ? 'person' : 'people'}`,
     provenance: {
       agent: 'Learned',
       bundled: 'Built-in',

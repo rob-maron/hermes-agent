@@ -79,7 +79,9 @@ export const ruCatalog = {
   provider: {
     review: (action: string) => `Проверить ${action}`,
     confirm: (action: string) => `Подтвердить ${action}`,
-    actions: { install: 'установку', update: 'обновление', uninstall: 'удаление' },
+    actions: { install: 'установку', update: 'обновление', uninstall: 'удаление', share: 'публикацию' },
+    shareTo: source => `Поделиться в ${source}`,
+    shareFrom: 'Источник',
     managed: 'Установлено из этого источника. Можно редактировать локально. Если есть локальные изменения, обновление и удаление сначала запросят подтверждение.',
     loading: 'Загрузка источника…',
     empty: 'В этом источнике нет подходящих навыков.',

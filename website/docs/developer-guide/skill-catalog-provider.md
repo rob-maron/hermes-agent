@@ -18,13 +18,18 @@ Each method receives one plain JSON request and returns `{"ok": true, "data": ..
 
 | Method | Input (in addition to context) | Success |
 | --- | --- | --- |
-| `availability` | none | `state: ready|hidden|sign_in_required|unavailable`, `message` |
+| `availability` | none | `state: ready|hidden|sign_in_required|unavailable`, `message`, optional `shares` |
 | `search` | `query`, `limit` (1–100), nullable opaque `cursor` | `items`, `next_cursor` |
 | `inspect` | `id`, nullable `version` | `entry`, `skill_md`, `files`, `preview_complete` |
 | `installed` | `limit`, nullable `cursor` | local installation `items`, `next_cursor` |
 | `check` | `ids`, nullable `cursor` | update `items`, `next_cursor` |
-| `review` | `action: install|update|uninstall`, `id`, nullable `version` | exact consent plan |
+| `review` | `action: install|update|uninstall|share`, `id`, nullable `version` | exact consent plan |
 | `confirm` | `action`, `id`, opaque `review_token`, unique `acknowledgements` | operation outcome |
+
+Optional additions:
+
+- **Row metadata.** `search` and `inspect` rows may carry `category` (1–64 characters) and `usage` (a non-negative integer: how many of the source's users use the item, over a window the source picks). Absent or null means unknown. Desktop groups and filters a source's rows by category and ranks them by usage.
+- **Sharing.** A ready `availability` may report `shares: true` when the signed-in account can publish to the source. Desktop then offers to share the profile's own editable skills. `review` and `confirm` take `action: share` with the local skill name as `id` and no `version`; the review names no `installation_revision`, and a completed share's outcome is `shared`. Rows never list `share` among their actions.
 
 Core supplies `context.profile_key`, `plugin_key`, `request_id`, `deadline_ms`. Callers cannot select another home or supply authority. Sources are `plugin.<sha256(exact-plugin-key)>.<catalog-name>`, and identifiers append `:<item-id>`. Core stamps source/provider identity and community trust on discovery rows.
 

@@ -5,7 +5,9 @@ export const deCatalog = {
   provider: {
     review: (action: string) => `${action} prüfen`,
     confirm: (action: string) => `${action} bestätigen`,
-    actions: { install: 'Installation', update: 'Aktualisierung', uninstall: 'Deinstallation' },
+    actions: { install: 'Installation', update: 'Aktualisierung', uninstall: 'Deinstallation', share: 'Freigabe' },
+    shareTo: source => `Mit ${source} teilen`,
+    shareFrom: 'Geteilt aus',
     managed: 'Aus dieser Quelle installiert. Lokale Bearbeitung ist erlaubt. Bei lokalen Änderungen fragen Update und Entfernen zuerst nach.',
     loading: 'Quelle wird geladen…',
     empty: 'Diese Quelle enthält keine passenden Skills.',

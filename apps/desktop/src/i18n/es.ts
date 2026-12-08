@@ -2552,6 +2552,7 @@ export const esOverrides = {
       `${count === 1 ? 'Se actualizó' : 'Se actualizaron'} ${count} ${count === 1 ? 'elemento' : 'elementos'} para las sesiones nuevas.`,
     bulkNoChange: 'No hay nada que cambiar.',
     usageCount: count => `usado ${count}×`,
+    sourceUsers: count => `usado por ${count} ${count === 1 ? 'persona' : 'personas'}`,
     provenance: {
       agent: 'Aprendido',
       bundled: 'Integrado',

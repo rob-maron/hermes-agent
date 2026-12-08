@@ -1583,6 +1583,7 @@ export const ruOverrides = {
     bulkUpdated: count => `Обновлено ${count} ${RU_NOUN(count, 'элемент', 'элемента', 'элементов')} для новых сеансов.`,
     bulkNoChange: 'Менять нечего.',
     usageCount: count => `использован ${count}×`,
+    sourceUsers: count => `пользователей: ${count}`,
     provenance: {
       agent: 'Научен',
       bundled: 'Встроенный',

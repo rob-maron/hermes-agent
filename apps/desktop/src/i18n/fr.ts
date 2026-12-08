@@ -2565,6 +2565,7 @@ export const frOverrides = {
     bulkUpdated: count => `${count} ${count === 1 ? 'élément' : 'éléments'} mis à jour pour les nouvelles sessions.`,
     bulkNoChange: 'Rien à changer.',
     usageCount: count => `utilisé ${count}×`,
+    sourceUsers: count => `utilisé par ${count} ${count === 1 ? 'personne' : 'personnes'}`,
     provenance: {
       agent: 'Appris',
       bundled: 'Intégrés',

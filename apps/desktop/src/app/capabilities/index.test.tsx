@@ -599,7 +599,7 @@ describe('CapabilitiesView toolset management', { timeout: 60_000 }, () => {
     await act(async () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <MemoryRouter initialEntries={['/capabilities?tab=skills']}>
+          <MemoryRouter initialEntries={['/capabilities?tab=skills&view=discover']}>
             <CapabilitiesView />
           </MemoryRouter>
         </QueryClientProvider>
@@ -645,7 +645,7 @@ describe('CapabilitiesView toolset management', { timeout: 60_000 }, () => {
     await act(async () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <MemoryRouter initialEntries={['/capabilities?tab=skills']}>
+          <MemoryRouter initialEntries={['/capabilities?tab=skills&view=discover']}>
             <CapabilitiesView />
           </MemoryRouter>
         </QueryClientProvider>
@@ -894,7 +894,7 @@ describe('CapabilitiesView toolset management', { timeout: 60_000 }, () => {
     await act(async () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <MemoryRouter initialEntries={['/capabilities?tab=skills']}>
+          <MemoryRouter initialEntries={['/capabilities?tab=skills&view=discover']}>
             <CapabilitiesView />
           </MemoryRouter>
         </QueryClientProvider>
@@ -951,7 +951,7 @@ describe('CapabilitiesView toolset management', { timeout: 60_000 }, () => {
     await act(async () => {
       render(
         <QueryClientProvider client={queryClient}>
-          <MemoryRouter initialEntries={['/capabilities?tab=skills']}>
+          <MemoryRouter initialEntries={['/capabilities?tab=skills&view=discover']}>
             <CapabilitiesView />
           </MemoryRouter>
         </QueryClientProvider>
@@ -1002,7 +1002,7 @@ describe('CapabilitiesView toolset management', { timeout: 60_000 }, () => {
       await act(async () => {
         render(
           <QueryClientProvider client={queryClient}>
-            <MemoryRouter initialEntries={['/capabilities?tab=skills']}>
+            <MemoryRouter initialEntries={['/capabilities?tab=skills&view=discover']}>
               <CapabilitiesView />
             </MemoryRouter>
           </QueryClientProvider>
@@ -1269,6 +1269,8 @@ describe('Hermes Market two-row header (HADESK-336)', { timeout: 60_000 }, () =>
     expect(within(toolsRow).getByRole('textbox', { name: 'Search plugins' })).toBeTruthy()
 
     fireEvent.click(within(tabRow).getByRole('tab', { name: /^Skills/ }))
+    // Skills opens on the agent's own list; the Marketplace view carries the catalog's tools.
+    fireEvent.click(await screen.findByRole('button', { name: 'Marketplace' }))
 
     await waitFor(() => expect(within(toolsRow).getByRole('textbox', { name: 'Search skills' })).toBeTruthy())
 
@@ -1324,7 +1326,7 @@ describe('Hermes Market two-row header (HADESK-336)', { timeout: 60_000 }, () =>
         }))
       )
     )
-    await renderCapabilities('/capabilities?tab=skills')
+    await renderCapabilities('/capabilities?tab=skills&view=discover')
     const toolsRow = slot('page-sticky-row-secondary')!
     const sort = await within(toolsRow).findByRole('button', { name: 'Sort by' })
 

@@ -121,7 +121,9 @@ export const arOverrides = {
     provider: {
       review: (action: string) => `مراجعة ${action}`,
       confirm: (action: string) => `تأكيد ${action}`,
-      actions: { install: 'التثبيت', update: 'التحديث', uninstall: 'إلغاء التثبيت' },
+      actions: { install: 'التثبيت', update: 'التحديث', uninstall: 'إلغاء التثبيت', share: 'المشاركة' },
+      shareTo: source => `مشاركة إلى ${source}`,
+      shareFrom: 'مُشارَكة من',
       managed: 'مثبّت من هذا المصدر. يمكنك تعديله محليًا. إذا كانت لديك تعديلات محلية، يطلب التحديث أو الإزالة التأكيد أولًا.',
       loading: 'جارٍ تحميل المصدر…',
       empty: 'لا توجد مهارات مطابقة في هذا المصدر.',

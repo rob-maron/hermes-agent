@@ -157,8 +157,8 @@ _version = lambda value: _pattern(value, r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}")
 _revision = lambda value: _text(value, 256, 1)
 _description = lambda value: _text(value, 4096, descriptive=True)
 _message = lambda value: _text(value, 2048, descriptive=True)
-_action = _enum("install|update|uninstall")
-_actions = _list(_action, 3, unique=True)
+_action = _enum("install|update|uninstall|share")
+_actions = _list(_enum("install|update|uninstall"), 3, unique=True)
 _managed = _enum("not_installed|installed|removed|unmanaged_local|pending|unavailable")
 _verdict = _enum("safe|caution|dangerous|unknown")
 _availability = _enum("ready|hidden|sign_in_required|unavailable")
@@ -193,7 +193,7 @@ def validate_request(method, payload) -> dict:
         fields = _REQUESTS[method]
         result = _object(payload, fields, strict=True,
                          defaults={key: value for key, value in _DEFAULTS.items() if key in fields})
-        if method == "review" and result["action"] == "uninstall":
+        if method == "review" and result["action"] in ("uninstall", "share"):
             _require(result["version"] is None)
         return result
     except (ValueError, UnicodeError, RecursionError, OverflowError):
@@ -206,10 +206,14 @@ def _entry(value, owner):
         label=lambda x: _text(x, 80, 1), version=_nullable(_version),
         author=_nullable(lambda x: _text(x, 256, 1)), managed_state=_managed,
         scan_verdict=_verdict, actions=_actions))
+    # Optional ranking metadata: `category` groups rows; `usage` is how many of the source's users
+    # use the item (the source picks the window), null when it reports none.
     data = _object(value, dict(id=_item_id, name=lambda v: _text(v, 256, 1),
         description=_description, source=lambda v: _pattern(v, _SOURCE), identifier=_reference,
         trust_level=lambda v: _text(v, 256, 1), repo=_null, path=_null,
-        tags=_list(lambda v: _text(v, 64, 1), 32), provider=provider))
+        tags=_list(lambda v: _text(v, 64, 1), 32), provider=provider,
+        category=_nullable(lambda v: _text(v, 64, 1)), usage=_nullable(_integer)),
+        defaults=dict(category=None, usage=None))
     _require(data["identifier"].split(":", 1)[1] == data["id"])
     data["trust_level"] = "community"
     if owner is not None:
@@ -273,14 +277,15 @@ def _review(value, owner):
         _require(not required)
     if policy == "acknowledge":
         _require(bool(required))
-    if data["action"] == "install":
+    # Nothing of the source's is installed yet when an install or a share is reviewed.
+    if data["action"] in ("install", "share"):
         _require(data["installation_revision"] is None)
     if data["confirmable"]:
         _require(data["preview_complete"] and data["scan"]["complete"] and policy in ("allow", "acknowledge"))
         _require(all(data[key] is not None for key in (
             "review_id", "version", "policy_revision", "content_digest", "review_token", "expires_at_ms")))
         _require(data["review_id"] != data["review_token"])
-        if data["action"] != "install":
+        if data["action"] not in ("install", "share"):
             _require(data["installation_revision"] is not None)
     else:
         _require(data["review_token"] is None and data["expires_at_ms"] is None)
@@ -291,7 +296,7 @@ def _review(value, owner):
 def _operation(value, owner):
     data = _object(value, dict(operation_id=_token, identifier=_reference, action=_action,
         state=_enum("pending|completed|failed|unknown"),
-        outcome=_nullable(_enum("installed|updated|uninstalled|unchanged|refused")),
+        outcome=_nullable(_enum("installed|updated|uninstalled|shared|unchanged|refused")),
         managed_state=_managed, message=_message, installation_revision=_nullable(_revision)))
     state, outcome = data["state"], data["outcome"]
     if state in ("pending", "unknown"):
@@ -309,7 +314,9 @@ def _page(value, check):
 
 
 _RESULTS = {
-    "availability": lambda v, e: _object(v, dict(state=_availability, message=_message)),
+    # ``shares``: the source accepts the profile's own skills (the share action); absent is no.
+    "availability": lambda v, e: _object(v, dict(state=_availability, message=_message, shares=_boolean),
+                                         defaults=dict(shares=False)),
     "search": lambda v, e: _page(v, lambda item: _entry(item, e)),
     "inspect": lambda v, e: _object(v, dict(entry=lambda x: _entry(x, e), skill_md=_description_md,
                                             files=_list(_file, 2000), preview_complete=_boolean)),

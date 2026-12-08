@@ -37,7 +37,7 @@ import {
 import { useAgentCapabilityCopy } from '../ui/agent-capability-copy'
 import { CapabilitySearch } from '../ui/capability-search'
 
-import { agentCatalogSections, agentCatalogTags, AVAILABLE_PREVIEW } from './agent-catalog-sections'
+import { type AgentCatalogSection, agentCatalogSections, agentCatalogTags, AVAILABLE_PREVIEW } from './agent-catalog-sections'
 import { CatalogAddButton } from './catalog-add-button'
 import { CatalogAlert } from './catalog-alert'
 import { CatalogCard, type CatalogCardVariant } from './catalog-card'
@@ -73,7 +73,7 @@ import {
   type SkillCategoryGrouping,
   skillCategoryGrouping
 } from './skills-category-groups'
-import { $catalogCardView } from './store'
+import { $catalogCardView, SKILLS_VIEW_PARAM } from './store'
 import { useCatalogFilters, useSourceRetirement } from './use-catalog-filters'
 
 interface CatalogBrowserProps {
@@ -118,6 +118,12 @@ interface CatalogBrowserProps {
   drilldownActive?: boolean
   /** Tells the page shell to hide its own header while the category page is open. */
   onDrilldownChange?: (active: boolean) => void
+  /** An agent-layout list inside the Capabilities page frame: its search joins the page's sticky
+   *  header and its rows take the page's column, as the catalog's do. */
+  pageFrame?: boolean
+  /** Show only these sources' entries, as a fixed source filter the source facet does not offer
+   *  (the Skills page's view of plugin-served sources). */
+  onlySources?: string[]
 }
 
 const showCatalogDetail = (open: boolean, suppressed?: boolean) => open && !suppressed
@@ -248,13 +254,26 @@ const catalogResults = memoArgs(
 
 const memoCatalogById = memoArgs((visible: CatalogEntry[]) => new Map(visible.map(entry => [entry.id, entry])))
 const memoCatalogCategories = memoArgs((visible: CatalogEntry[]) => catalogCategories(visible))
-const memoCatalogSources = memoArgs(
-  (visible: CatalogEntry[], kind: CatalogKind, sources: Record<string, string> | undefined) =>
-    sourceFacetValues(visible, kind, sources)
+const NO_SOURCES: string[] = []
+
+/** The rows a fixed source filter leaves, so the facet menus offer only their categories and tags. */
+const onlySourceRows = memoArgs((visible: CatalogEntry[], only: string[] | undefined) =>
+  only ? visible.filter(entry => only.includes(entry.source)) : visible
+)
+
+/** The chosen facets with a fixed source filter in place of the chosen sources, stable per input. */
+const withOnlySources = memoArgs((facets: CatalogFacets, only: string[] | undefined) =>
+  only ? { ...facets, sources: only } : facets
+)
+
+const memoSourceFacets = memoArgs(
+  (visible: CatalogEntry[], kind: CatalogKind, labels: Record<string, string> | undefined, only: string[] | undefined) =>
+    only ? NO_SOURCES : sourceFacetValues(visible, kind, labels)
 )
 const memoCatalogTags = memoArgs((visible: CatalogEntry[], selected: string[], limit: number) =>
   catalogTags(visible, selected, limit)
 )
+
 function CatalogEntryInstall({
   entry,
   installed,
@@ -822,6 +841,8 @@ interface AgentCatalogProps extends Pick<
   | 'installedFailed'
   | 'notice'
   | 'installedOnly'
+  | 'pageFrame'
+  | 'sources'
 > {
   entries: CatalogEntry[]
   /** Every entry the library offers, for the banner's count; undefined while it loads. */
@@ -844,11 +865,12 @@ interface AgentCatalogProps extends Pick<
 }
 
 /** The library for a kind, opened on the agent whose page this is: the Capabilities page reads the
- *  agent a link names. */
+ *  agent a link names. Skills open on Discover, since the page's Skills tab opens on the agent's own. */
 function useLibraryHref(kind: CatalogKind): string {
   const owner = useSettingsOwner()
+  const href = owner ? agentCapabilityHref(kind, owner) : `/capabilities?tab=${kind}`
 
-  return owner ? agentCapabilityHref(kind, owner) : `/capabilities?tab=${kind}`
+  return kind === 'skills' ? `${href}&${SKILLS_VIEW_PARAM}=discover` : href
 }
 
 /** An installed list ends with the one way to more; it has no library to advertise above it. */
@@ -906,6 +928,30 @@ function AgentCatalogEmpty({
   )
 }
 
+/** Installed only: library rows that reached the list (official optional skills ride along with the
+ *  installed ones) stay on the library page. */
+const listedSections = (sections: AgentCatalogSection[], installedOnly: boolean | undefined) =>
+  installedOnly ? sections.filter(section => section.id !== 'available') : sections
+
+/** An agent list inside the Capabilities page frame: its search joins the page's sticky header and its
+ *  rows take the page's column, as the catalog's do. Elsewhere the list carries its own search. */
+function AgentListFrame({ list, pageFrame, search }: { list: ReactNode; pageFrame?: boolean; search: ReactNode }) {
+  if (!pageFrame) {
+    return list
+  }
+
+  return (
+    <>
+      <PageStickyControls>
+        <header className="catalog-search-header shrink-0" data-catalog-header>
+          {search}
+        </header>
+      </PageStickyControls>
+      <div className="capabilities-page-column">{list}</div>
+    </>
+  )
+}
+
 /** One agent's Skills or Plugins (Figma 895:14967, 895:16810): the library banner, then the
  *  agent's own sections, each row with its switch and ⋯ (or + Add for what it has not got). */
 function AgentCatalog({
@@ -919,6 +965,8 @@ function AgentCatalog({
   installedFailed,
   notice,
   installedOnly,
+  pageFrame,
+  sources,
   entries,
   libraryCount,
   facets,
@@ -950,7 +998,10 @@ function AgentCatalog({
     Number(facets.installedOnly) +
     Number(facets.updatesOnly)
 
-  const sections = agentCatalogSections({ kind, entries, isInstalled, copy })
+  // Installed only: library rows that reached the list (official optional skills ride along with the
+  // installed ones) stay on the library page.
+  const sections = listedSections(agentCatalogSections({ kind, entries, isInstalled, copy, sources }), installedOnly)
+
   const browse = useLibraryHref(kind)
 
   const open = (entry: CatalogEntry) => {
@@ -958,7 +1009,23 @@ function AgentCatalog({
     onDetailOpenChange(true)
   }
 
-  return (
+  const search = (
+    <CapabilitySearch
+      actions={
+        <>
+          {headerActions}
+          {actions}
+        </>
+      }
+      hints={searchHints}
+      onChange={value => onQueryChange?.(value)}
+      placeholder={kind === 'skills' ? c.searchSkills : c.searchPlugins}
+      scope={kind === 'skills' ? t.skills.tabSkills : t.skills.tabPlugins}
+      value={query ?? ''}
+    />
+  )
+
+  const list = (
     <div className="agent-capability-list">
       {installedOnly ? null : (
       <AgentCapabilityBanner
@@ -978,19 +1045,7 @@ function AgentCatalog({
         title={banner.bannerTitle}
       />
       )}
-      <CapabilitySearch
-        actions={
-          <>
-            {headerActions}
-            {actions}
-          </>
-        }
-        hints={searchHints}
-        onChange={value => onQueryChange?.(value)}
-        placeholder={kind === 'skills' ? c.searchSkills : c.searchPlugins}
-        scope={kind === 'skills' ? t.skills.tabSkills : t.skills.tabPlugins}
-        value={query ?? ''}
-      />
+      {!pageFrame && search}
       {activeFacetCount > 0 && (
         <Button className="justify-self-start" onClick={onClear} size="sm" variant="outline">
           {c.clearFilters}
@@ -1039,7 +1094,8 @@ function AgentCatalog({
                 key={entry.id}
                 name={entry.name}
                 onOpen={() => open(entry)}
-                tags={agentCatalogTags(kind, entry)}
+                // Activity is the library's (the Capabilities frame); an agent's settings list only what it may use.
+                tags={agentCatalogTags(kind, entry, pageFrame ? copy.skills.uses : undefined)}
               />
             ))}
           </AgentCapabilitySection>
@@ -1073,6 +1129,8 @@ function AgentCatalog({
       )}
     </div>
   )
+
+  return <AgentListFrame list={list} pageFrame={pageFrame} search={search} />
 }
 
 /** The shell's frame: the sticky tab-tools row, or the same row kept while a category page owns
@@ -1221,6 +1279,8 @@ export const CatalogBrowser = memo(function CatalogBrowser({
   renderInstalledDetail,
   renderInstalledAction,
   installedOnly,
+  pageFrame,
+  onlySources,
   selectedEntryId,
   detailSuppressed,
   sources,
@@ -1282,8 +1342,10 @@ export const CatalogBrowser = memo(function CatalogBrowser({
   }
 
   const filters = useCatalogFilters(kind, resetSelection)
-  const { chooseCategory, facets, restore, setSort, setSortQuiet, sort: sortChoice, toggleCategory, toggleTag } = filters
-  useSourceRetirement(sources, facets.sources, filters.dropSources)
+  const { chooseCategory, restore, setSort, setSortQuiet, sort: sortChoice, toggleCategory, toggleTag } = filters
+  useSourceRetirement(sources, filters.facets.sources, filters.dropSources)
+  // A fixed source filter (the Skills page's sources view) stands in for the chosen sources.
+  const facets = withOnlySources(filters.facets, onlySources)
 
   // `auto` follows the query: Relevance while searching, the kind's browse default otherwise. An
   // explicit pick (Name, Newest, …) sticks until the user changes it.
@@ -1331,9 +1393,10 @@ export const CatalogBrowser = memo(function CatalogBrowser({
 
   const filtered = catalogResults(visible, facets, deferredQuery, isInstalled, kind, sort, sources)
   const visibleById = memoCatalogById(visible)
-  const categories = memoCatalogCategories(visible)
-  const sourceFacets = memoCatalogSources(visible, kind, sources)
-  const tags = memoCatalogTags(visible, facets.tags, TAG_LIMIT)
+  const scoped = onlySourceRows(visible, onlySources)
+  const categories = memoCatalogCategories(scoped)
+  const sourceFacets = memoSourceFacets(visible, kind, sources, onlySources)
+  const tags = memoCatalogTags(scoped, facets.tags, TAG_LIMIT)
   const { grouping, resolveCategoryValues, chooseCategoryValue } = useSkillCategoryGrouping(redesign, kind, categories, chooseCategory)
 
   const discover = isDiscoverView(facets, deferredQuery, kind, sort, grouping)
@@ -1362,7 +1425,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
     currentKey,
     enabled: twoRow,
     entries: filtered,
-    facets,
+    facets: filters.facets,
     onActiveChange: onDrilldownChange,
     onChoose: chooseCategory,
     onRestoreFacets: restore,
@@ -1404,6 +1467,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
   }, [])
 
   const loadMore = useCallback(() => setLimit(value => value + PAGE_SIZE), [])
+
   // Installed entries get the owner's switch + ⋯ menu; the rest get a one-way +.
   // Hero cards and the detail have room to spell it out: "+ Install".
   const entryAction = useCallback(
@@ -1459,6 +1523,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
     ),
     [drill, entryAction, openEntry, searchFor, toggleTag]
   )
+
   const details = selected ? (
     <CatalogDetail
       action={entryAction(selected, true, 'detail')}
@@ -1478,7 +1543,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
     handleDetailOpenChange(false)
     $catalogCardView.set(!savedCardView)
   }
-  const sortControl = catalogSortControlFor(twoRow, kind, visible, sort, setSort, deferredQuery)
+  const sortControl = catalogSortControlFor(twoRow, kind, scoped, sort, setSort, deferredQuery)
 
   if (agentLayout) {
     return (
@@ -1505,11 +1570,13 @@ export const CatalogBrowser = memo(function CatalogBrowser({
         onQueryChange={handleQueryChange}
         onRetry={() => void refetch()}
         onSelect={setSelectedId}
+        pageFrame={pageFrame}
         pending={isPending}
         query={query}
         renderAction={entryAction}
         searchHints={searchHints}
         selected={selected}
+        sources={sources}
       />
     )
   }

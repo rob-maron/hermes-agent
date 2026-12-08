@@ -3,7 +3,7 @@ import { sortCatalogPlugins } from '@hermes/shared'
 import { memoArgs } from '@/lib/memo-args'
 
 import { PLUGIN_TIER_ORDER, pluginTier } from './catalog-curation'
-import { type CatalogEntry, type CatalogKind, searchText } from './catalog-data'
+import { type CatalogEntry, type CatalogKind, searchText, shownUsage } from './catalog-data'
 import type { FacetRow } from './catalog-filters'
 
 export type CatalogSort = 'relevance' | 'discover' | 'usage' | 'stars' | 'newest' | 'updated' | 'name'
@@ -128,7 +128,7 @@ export function sortCatalog(entries: CatalogEntry[], sort: CatalogSort, kind: Ca
   }
 
   if (sort === 'usage') {
-    return [...entries].sort((a, b) => (b.usage ?? -1) - (a.usage ?? -1) || a.name.localeCompare(b.name))
+    return [...entries].sort((a, b) => (shownUsage(b) ?? -1) - (shownUsage(a) ?? -1) || a.name.localeCompare(b.name))
   }
 
   if (sort === 'name') {
@@ -256,7 +256,7 @@ export function catalogSortValues(entries: CatalogEntry[], kind: CatalogKind, qu
     // "switch back to the search ranking" means after picking another order.
     relevance: Boolean(query),
     discover: kind === 'skills',
-    usage: entries.some(entry => (entry.usage ?? 0) > 0),
+    usage: entries.some(entry => (shownUsage(entry) ?? 0) > 0),
     stars: entries.some(entry => entry.stars !== null),
     newest: entries.some(entry => entry.addedAt),
     updated: entries.some(entry => entry.updatedAt),

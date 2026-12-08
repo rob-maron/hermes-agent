@@ -4,10 +4,11 @@ import type { SkillHubUpdatesResponse } from '@/api/skills'
 import type { SkillInfo } from '@/types/hermes'
 import type { CatalogSource } from '@/types/skill-catalog'
 
+import type { CatalogEntry } from './catalog-data'
 import official from './provider-fixtures/official-ready.json'
 import search from './provider-fixtures/search-first-page.json'
 import updatesReadyFixture from './provider-fixtures/updates-ready.json'
-import { buildSkillCatalog, providerUpdateVerdict } from './skill-catalog-data'
+import { buildSkillCatalog, providerUpdateVerdict, withSourceEntries } from './skill-catalog-data'
 
 const source = official.provider_sources[0] as CatalogSource
 const identifier = search.results[0].identifier
@@ -143,5 +144,30 @@ describe('buildSkillCatalog provider update offers', () => {
 
     expect(catalog.entries[0].updateAvailable).toBe(true)
     expect(buildSkillCatalog([hub], undefined, undefined, { updates: [] }, []).entries[0].updateAvailable).toBe(false)
+  })
+})
+
+describe('withSourceEntries', () => {
+  it("gives an installed source skill its source's usage and category, keeps this profile's own count, and adds the rest", () => {
+    const installed = { id: 'plugin.team:notes', name: 'notes', usage: 10, category: 'plugin-installs', categoryLabel: 'plugin-installs' } as CatalogEntry
+
+    const rows = [
+      { id: 'plugin.team:notes', name: 'notes', sourceUsage: 341, category: 'productivity', categoryLabel: 'productivity' },
+      { id: 'plugin.team:retro', name: 'retro', sourceUsage: 23, category: 'uncategorized', categoryLabel: 'uncategorized' }
+    ] as CatalogEntry[]
+
+    const entries = withSourceEntries({ entries: [installed], skillsById: new Map([[installed.id, {}]]) }, rows)
+
+    expect(entries.map(entry => [entry.id, entry.usage, entry.sourceUsage, entry.category])).toEqual([
+      ['plugin.team:notes', 10, 341, 'productivity'],
+      ['plugin.team:retro', undefined, 23, 'uncategorized']
+    ])
+  })
+
+  it("keeps an installed skill's own category when its source names none", () => {
+    const installed = { id: 'plugin.team:notes', name: 'notes', category: 'research', categoryLabel: 'research' } as CatalogEntry
+    const rows = [{ id: 'plugin.team:notes', name: 'notes', category: 'uncategorized', categoryLabel: 'uncategorized' }] as CatalogEntry[]
+
+    expect(withSourceEntries({ entries: [installed], skillsById: new Map([[installed.id, {}]]) }, rows)[0].category).toBe('research')
   })
 })
