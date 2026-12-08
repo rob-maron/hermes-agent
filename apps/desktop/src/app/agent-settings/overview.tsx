@@ -349,7 +349,7 @@ export function AgentOverview({ onClose, onOpenChat, owner, profile }: AgentOver
           })}
           {row(copy.skills, {
             description: copy.skillsDescription,
-            onClick: () => navigate(agentPageHref(owner, { kind: 'collection', collection: 'skills' })),
+            onClick: () => navigate(agentPageHref(owner, { kind: 'skills' })),
             onRetry: !skills.data && skills.isError ? () => void skills.refetch() : undefined,
             value:
               values.skills === undefined || skills.data === undefined

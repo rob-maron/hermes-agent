@@ -66,6 +66,9 @@ function ScopedSkillsTab({
   // The redesigned Capabilities page opens Skills on the agent's own list, with Discover and any
   // plugin-served source a switch away; an agent's settings keep their own layout.
   const layout = useSkillsLayout(redesign, agentLayout)
+  // Where the page switches views, on/off belongs to the agent's own list: a catalog row says it is
+  // added, and one skill never carries a switch in more than one view.
+  const switches = agentControls && (layout.view === undefined || layout.view === 'yours')
   const mounted = useRef(true)
   const mutationBusy = useRef(false)
   const editorRequest = useRef(0)
@@ -155,6 +158,17 @@ function ScopedSkillsTab({
   }
 
   const controlsDisabled = busy || installedPending || Boolean(installedError)
+
+  const toggle = (skill: SkillInfo) =>
+    switches ? (
+      <CatalogSwitch
+        aria-label={skill.name}
+        checked={skill.enabled}
+        disabled={controlsDisabled}
+        onCheckedChange={enabled => void applyEnabled([skill], enabled)}
+        size="xs"
+      />
+    ) : null
 
   // Bulk always means the whole profile, never just a search/filter result.
   const bulkSwitch: ListStripMenuToggle = {
@@ -305,7 +319,7 @@ function ScopedSkillsTab({
         actions={
           <>
             <UpdateSkillsButton profile={profile} />
-            {agentControls && (
+            {switches && (
               <ListStripMenu
                 items={[
                   {
@@ -364,11 +378,8 @@ function ScopedSkillsTab({
           // Inside the detail view the interactive Lock/Locked toggle lives in SkillDetail;
           // never place an inert padlock glyph in the dialog title row beside Close.
           const showIndicator = surface !== 'detail' && Boolean(skill.locked)
-          // Where switches are off (the redesign's page, where agents' settings own them), the
-          // state still shows: a skill that is off says so.
-          const showOff = surface !== 'detail' && !agentControls && !skill.enabled
 
-          if (!showIndicator && !showOff && !agentControls) {
+          if (!showIndicator && !switches) {
             return false
           }
 
@@ -385,20 +396,7 @@ function ScopedSkillsTab({
                   <Lock className="size-3.5" />
                 </span>
               )}
-              {showOff && (
-                <span className="text-xs text-(--ui-text-tertiary)" data-slot="skill-off-indicator">
-                  {t.common.off}
-                </span>
-              )}
-              {agentControls && (
-                <CatalogSwitch
-                  aria-label={skill.name}
-                  checked={skill.enabled}
-                  disabled={controlsDisabled}
-                  onCheckedChange={enabled => void applyEnabled([skill], enabled)}
-                  size="xs"
-                />
-              )}
+              {toggle(skill)}
             </span>
           )
         }}
@@ -442,6 +440,7 @@ function ScopedSkillsTab({
             </>
           )
         }}
+        renderToggle={toggle}
         skills={skills}
         view={layout.view}
       />

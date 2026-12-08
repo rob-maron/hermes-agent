@@ -327,8 +327,8 @@ function AgentSettingsContent({
     return <Navigate replace to={agentConnectorsHref(owner)} />
   }
 
-  // An agent's routines and connected apps have their own pages; an old section link goes there.
-  if (route.kind === 'routines' || route.kind === 'connections') {
+  // An agent's routines, connected apps and skills have their own pages; an old section link goes there.
+  if (route.kind === 'routines' || route.kind === 'connections' || route.kind === 'skills') {
     return <Navigate replace to={agentPageHref(owner, route)} />
   }
 
@@ -390,7 +390,7 @@ function subpageLabel(
   sectionLabels: AgentSettingsLabels,
   editorCopy: EditorCopy
 ): { label: string; description?: string } | null {
-  if (route.kind === 'overview' || route.kind === 'routines' || route.kind === 'connections') {
+  if (route.kind === 'overview' || route.kind === 'routines' || route.kind === 'connections' || route.kind === 'skills') {
     return null
   }
 
@@ -403,8 +403,7 @@ function subpageLabel(
       actions: { description: copy.actionsDescription, label: copy.actions },
       plugins: { description: copy.pluginsDescription, label: copy.plugins },
       browser: { description: copy.browserPageDescription, label: copy.websiteLogins },
-      memory: { description: copy.memoryPageDescription, label: copy.memory },
-      skills: { description: copy.skillsDescription, label: copy.skills }
+      memory: { description: copy.memoryPageDescription, label: copy.memory }
     }[route.collection]
   }
 

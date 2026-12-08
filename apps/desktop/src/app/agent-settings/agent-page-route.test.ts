@@ -59,7 +59,6 @@ describe('agent page routing (HADESK-380)', () => {
   })
 
   it('opens collection pages for every collection link', () => {
-    expect(page('panel=capabilities&tab=skills')).toEqual({ collection: 'skills', kind: 'collection' })
     expect(page('panel=capabilities&tab=toolsets')).toEqual({ collection: 'actions', kind: 'collection' })
     expect(page('panel=capabilities&tab=plugins')).toEqual({ collection: 'plugins', kind: 'collection' })
     expect(page('panel=settings&tab=config:memory')).toEqual({ collection: 'memory', kind: 'collection' })
@@ -82,6 +81,11 @@ describe('agent page routing (HADESK-380)', () => {
     expect(agentPageHref(owner, { kind: 'connections' })).toBe('/connections?agentProfile=default&connection=local')
   })
 
+  it("sends the old Skills link to Hermes Market's Skills for that agent", () => {
+    expect(page('panel=capabilities&tab=skills')).toEqual({ kind: 'skills' })
+    expect(agentPageHref(owner, { kind: 'skills' })).toBe('/capabilities?tab=skills&agentProfile=default&connection=local')
+  })
+
   it('writes links that resolve back to the page they name', () => {
     const routes: AgentPageRoute[] = [
       { choice: null, kind: 'overview' },
@@ -90,7 +94,6 @@ describe('agent page routing (HADESK-380)', () => {
       { choice: 'model', kind: 'overview' },
       { choice: 'approvals', kind: 'overview' },
       { kind: 'instructions' },
-      { collection: 'skills', kind: 'collection' },
       { collection: 'actions', kind: 'collection' },
       { collection: 'plugins', kind: 'collection' },
       { collection: 'memory', kind: 'collection' },

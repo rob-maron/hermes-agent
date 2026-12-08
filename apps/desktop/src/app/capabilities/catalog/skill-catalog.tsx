@@ -47,6 +47,9 @@ interface SkillCatalogProps {
   onDetailExit?: () => void
   renderInstalledDetail: (skill: SkillInfo, inDialog?: boolean) => ReactNode
   renderInstalledAction?: (skill: SkillInfo, surface?: 'detail' | 'item') => ReactNode | false
+  /** The on/off control for a skill a plugin source manages, which takes no generic row action: it
+   *  changes this profile's config, never the skill's files. */
+  renderToggle?: (skill: SkillInfo) => ReactNode
   /** The redesigned page's view, with its switch; absent where the page has one layout. */
   view?: SkillsView
   onViewChange?: (next: SkillsView) => void
@@ -162,6 +165,7 @@ function ScopedSkillCatalog({
   onDetailExit,
   renderInstalledDetail,
   renderInstalledAction,
+  renderToggle,
   view,
   onViewChange
 }: SkillCatalogProps) {
@@ -352,10 +356,19 @@ function ScopedSkillCatalog({
         return skill && renderDetailPane ? renderDetailPane(skill) : null
       }}
       renderInstalledAction={(entry, surface) => {
-        if (entry.provider) { return <ProviderActions disabled={!!providerAction.state} entry={entry} onAction={(item, action) => void providerAction.begin(item, action)} /> }
         const skill = catalog.skillsById.get(entry.id)
+        const toggle = skill?.provider ? renderToggle?.(skill) : null
 
-        if (!skill || skill.provider) { return null }
+        if (entry.provider) {
+          const actions = <ProviderActions disabled={!!providerAction.state} entry={entry} onAction={(item, action) => void providerAction.begin(item, action)} />
+
+          return toggle ? <span className="inline-flex items-center gap-2">{actions}{toggle}</span> : actions
+        }
+
+        if (!skill) { return null }
+
+        // A managed skill whose source is not registered yet (or any more) still switches on and off.
+        if (skill.provider) { return toggle || null }
 
         const own = renderInstalledAction ? renderInstalledAction(skill, surface) : null
 

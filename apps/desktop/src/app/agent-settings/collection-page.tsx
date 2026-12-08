@@ -14,7 +14,7 @@ import { SearchField } from '@/components/ui/search-field'
 import { Sheet, SheetCloseButton, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { $pluginRecords } from '@/contrib/plugins-store'
-import { setSkillEnabled, setToolsetEnabled } from '@/hermes'
+import { setToolsetEnabled } from '@/hermes'
 import { useI18n } from '@/i18n'
 import { MoreHorizontal, Trash2 } from '@/lib/icons'
 import { queryClient as sharedQueryClient } from '@/lib/query-client'
@@ -31,7 +31,7 @@ import {
 } from '@/store/agent-plugins'
 import { notify } from '@/store/notifications'
 import { defaultAgentDisplayName } from '@/store/profile'
-import type { SkillInfo, ToolsetInfo } from '@/types/hermes'
+import type { ToolsetInfo } from '@/types/hermes'
 
 import { useDesktopPluginToggle } from '../capabilities/plugins/desktop-toggle'
 import { agentPackageName, desktopPackageName } from '../capabilities/plugins/plugin-packages'
@@ -43,7 +43,6 @@ import {
 } from '../capabilities/plugins/plugin-uninstall'
 import { runPluginUpdate, updateTargetLabel } from '../capabilities/plugins/plugin-update'
 import { PluginUpdateAllActions } from '../capabilities/plugins/plugin-update-all'
-import { skillsQueryKey, useSkillsQuery } from '../capabilities/skills/skills-data'
 import { ToolsetDetail } from '../capabilities/toolsets/toolset-detail'
 import { toolsetsQueryKey, useToolsetsQuery } from '../capabilities/toolsets/toolsets-data'
 import { PageCard, PageSection } from '../redesign/page-section'
@@ -74,8 +73,6 @@ interface CollectionPageProps {
  *  action is one user action with an Undo toast. */
 export function AgentCollectionPage({ collection, owner }: CollectionPageProps) {
   switch (collection) {
-    case 'skills':
-      return <SkillsCollection owner={owner} />
     case 'actions':
       return <ActionsCollection owner={owner} />
     case 'plugins':
@@ -419,94 +416,6 @@ function setEnabledInCache<T extends { name: string; enabled: boolean }>(
 ) {
   sharedQueryClient.setQueryData<T[]>(key, rows =>
     rows?.map(row => (names.has(row.name) ? { ...row, enabled: value } : row))
-  )
-}
-
-function SkillsCollection({ owner }: { owner: AgentRouteOwner }) {
-  const copy = useAgentOverviewCopy()
-  const navigate = useNavigate()
-  const skills = useSkillsQuery(owner)
-  const key = skillsQueryKey(owner)
-  const [busy, setBusy] = useState(false)
-
-  async function setMany(targets: SkillInfo[], enabled: boolean) {
-    const names = new Set(targets.map(skill => skill.name))
-    await sharedQueryClient.cancelQueries({ queryKey: key, exact: true })
-    setEnabledInCache<SkillInfo>(key, names, enabled)
-    let succeeded = 0
-
-    try {
-      for (const [index, skill] of targets.entries()) {
-        await setSkillEnabled(skill.name, enabled, owner)
-        succeeded = index + 1
-      }
-    } catch (error) {
-      // Only the item that failed and the ones never attempted go back; the server already has
-      // the succeeded prefix, and Undo must not claim it did not.
-      setEnabledInCache<SkillInfo>(key, new Set(targets.slice(succeeded).map(skill => skill.name)), !enabled)
-      throw error
-    } finally {
-      invalidateSlashCompletions()
-      void sharedQueryClient.invalidateQueries({ queryKey: key, exact: true })
-    }
-  }
-
-  const items: CollectionItem[] = (skills.data ?? []).map(skill => ({
-    description: skill.description || undefined,
-    enabled: skill.enabled,
-    id: skill.name,
-    name: skill.name
-  }))
-
-  return (
-    <SwitchCollection
-      bulkNoun={copy.skills}
-      failed={skills.isError}
-      findMore={() => navigate(agentCapabilityHref('skills', owner))}
-      items={items}
-      loading={skills.isPending}
-      onRetry={() => void skills.refetch()}
-      onToggle={async (item, enabled) => {
-        const skill = skills.data?.find(row => row.name === item.id)
-
-        if (skill) {
-          await setMany([skill], enabled)
-        }
-      }}
-      onToggleAll={async enabled => {
-        if (busy) {
-          return
-        }
-
-        const changed = (skills.data ?? []).filter(skill => skill.enabled !== enabled)
-
-        if (!changed.length) {
-          return
-        }
-
-        setBusy(true)
-
-        try {
-          await setMany(changed, enabled)
-          notify({
-            action: {
-              label: copy.undo,
-              onClick: () =>
-                void setMany(
-                  changed.filter(skill => skills.data?.some(row => row.name === skill.name)),
-                  !enabled
-                )
-            },
-            kind: 'success',
-            message: copy.bulkDone(changed.length, enabled),
-            title: copy.skills
-          })
-        } finally {
-          setBusy(false)
-        }
-      }}
-      searchPlaceholder={copy.searchPlaceholder(items.length, copy.skills.toLocaleLowerCase())}
-    />
   )
 }
 

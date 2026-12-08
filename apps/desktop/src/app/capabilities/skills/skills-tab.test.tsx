@@ -133,13 +133,16 @@ const BUNDLED_SKILL: SkillInfo = {
   usage: 4
 }
 
-async function renderMarketSkills(props: Partial<Parameters<typeof CapabilitiesView>[0]> = {}) {
+async function renderMarketSkills(
+  props: Partial<Parameters<typeof CapabilitiesView>[0]> = {},
+  path = '/capabilities?tab=skills&view=discover'
+) {
   let result!: ReturnType<typeof render>
 
   await act(async () => {
     result = render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/capabilities?tab=skills&view=discover']}>
+        <MemoryRouter initialEntries={[path]}>
           <CapabilitiesView surface="capabilities" {...props} />
         </MemoryRouter>
       </QueryClientProvider>
@@ -193,7 +196,7 @@ describe('HADESK-420: Hermes Market skill detail lock toggle and Edit visibility
     const card = (await screen.findByRole('button', { name: 'path-simulation' })).closest('article')!
     // Cards keep the status indicator while the skill is locked.
     expect(card.querySelector('[data-slot="skill-locked-indicator"]')).not.toBeNull()
-    // Per-agent enablement switch stays off Market ($capabilitiesManagedPerAgent intact).
+    // On/off lives on Your skills; a Marketplace card carries no switch.
     expect(screen.queryByRole('switch', { name: 'path-simulation' })).toBeNull()
 
     fireEvent.click(within(card).getByRole('button', { name: 'path-simulation' }))
@@ -222,6 +225,14 @@ describe('HADESK-420: Hermes Market skill detail lock toggle and Edit visibility
     )
     expect(within(dialog).getByText(TRANSLATIONS.en.skills.unlockedHint)).toBeTruthy()
     await waitFor(() => expect(card.querySelector('[data-slot="skill-locked-indicator"]')).toBeNull())
+  })
+
+  it("switches the agent's skills on Your skills, for the agent the page is on", async () => {
+    await renderMarketSkills({}, '/capabilities?tab=skills')
+
+    fireEvent.click(await screen.findByRole('switch', { name: 'path-simulation' }))
+
+    await waitFor(() => expect(setSkillEnabled).toHaveBeenCalledWith('path-simulation', false, 'default'))
   })
 
   it('offers the working lock toggle for bundled skills on Hermes Market too', async () => {

@@ -286,21 +286,30 @@ describe('CapabilitiesView tabs', { timeout: 60_000 }, () => {
     expect(screen.queryByRole('button', { name: TRANSLATIONS.en.skills.openAgentSettings })).toBeNull()
   })
 
-  it('hands off to the agent\'s settings from Skills, where its switches are', async () => {
-    await act(async () => {
-      render(
-        <QueryClientProvider client={queryClient}>
-          <MemoryRouter initialEntries={['/capabilities?tab=skills&agentProfile=ops']}>
-            <CapabilitiesView />
-          </MemoryRouter>
-        </QueryClientProvider>
-      )
-    })
+  it('hands off to the agent\'s settings from Plugins, where its switches are; Skills switch here', async () => {
+    const renderTab = async (path: string) => {
+      await act(async () => {
+        render(
+          <QueryClientProvider client={queryClient}>
+            <MemoryRouter initialEntries={[path]}>
+              <CapabilitiesView />
+            </MemoryRouter>
+          </QueryClientProvider>
+        )
+      })
+    }
 
+    await renderTab('/capabilities?tab=plugins&agentProfile=ops')
     const link = await screen.findByRole('link', { name: TRANSLATIONS.en.skills.openAgentSettings })
 
     expect(link.closest('.portal-page-header-description')).not.toBeNull()
-    expect(link.getAttribute('href')).toContain('agentProfile=ops&panel=capabilities&tab=skills')
+    expect(link.getAttribute('href')).toContain('agentProfile=ops&panel=capabilities&tab=plugins')
+    cleanup()
+
+    await renderTab('/capabilities?tab=skills&agentProfile=ops')
+    await screen.findAllByRole('tab')
+
+    expect(screen.queryByRole('link', { name: TRANSLATIONS.en.skills.openAgentSettings })).toBeNull()
   })
 
   describe('Plugins for one agent', () => {
@@ -1350,7 +1359,7 @@ describe('Hermes Market two-row header (HADESK-336)', { timeout: 60_000 }, () =>
   })
 
   it('links to Agent settings from the page description, not from either row', async () => {
-    await renderCapabilities('/capabilities?tab=skills&agentProfile=ops')
+    await renderCapabilities('/capabilities?tab=plugins&agentProfile=ops')
 
     const link = await screen.findByRole('link', { name: TRANSLATIONS.en.skills.openAgentSettings })
 

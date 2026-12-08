@@ -705,6 +705,16 @@ it('keeps generic row actions unavailable during descriptor bootstrap', async ()
   expect(screen.queryByRole('button', { name: 'Generic row delete' })).toBeNull()
 })
 
+it('switches a team-managed skill on and off, beside its source actions, never with a generic row action', async () => {
+  const managed = { name: 'Example skill', description: 'Managed', category: 'uncategorized', enabled: true, provenance: 'provider', provider: { ...search.results[0].provider, managed_state: 'installed' }, identifier, target_relative_path: 'example-skill', installed_version: '1', latest_version: null, managed_state: 'installed', installation_revision: 'r1', actions: ['uninstall'] } as SkillInfo
+  render(<QueryClientProvider client={queryClient}><SkillCatalog profile={profile} renderInstalledAction={() => <button>Generic row delete</button>} renderInstalledDetail={() => null} renderToggle={skill => <button>Toggle {skill.name}</button>} skills={[managed]} /></QueryClientProvider>)
+  const card = await teamCard()
+
+  await within(card).findByRole('button', { name: 'Review uninstall' })
+  expect(within(card).getByRole('button', { name: 'Toggle Example skill' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Generic row delete' })).toBeNull()
+})
+
 it.each(['hidden', 'failed'] as const)('settles managed details when provider bootstrap is %s', async scenario => {
   api.mockImplementation(async ({ path }: { path: string }) => {
     expect(path).toBe('/api/skills/hub/official')

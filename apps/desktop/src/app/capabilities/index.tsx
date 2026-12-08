@@ -139,9 +139,9 @@ export function CapabilitiesView({
 
   const { agentSettingsHref, openAgentSettings } = useCapabilityAgentSettings(scope, mode)
 
-  // The agent's switches are not on this page: its settings are one inline link in the description
-  // (HADESK-336), not a control in either row of the tab header.
-  const pageCopy = useCapabilitiesPageCopy(mode === 'connectors')
+  // Plugins' switches are not on this page: the agent's settings are one inline link in the description
+  // (HADESK-336), not a control in either row of the tab header. Connectors and Skills are switched here.
+  const pageCopy = useCapabilitiesPageCopy(mode === 'connectors' || mode === 'skills')
   const pageDescription =
     pageCopy.beforeAgentSettings === undefined ? (
       pageCopy.what
@@ -244,8 +244,9 @@ export function CapabilitiesView({
         />
       ),
     skills: () => (
+      // Skills are switched here in both shells, like Connectors: for the agent picked in the header.
       <SkillsTab
-        agentControls={agentControls}
+        agentControls={agentControls || !scope.resolving}
         agentLayout={presentation.agentLayout}
         drilldownActive={catalogDrilldown}
         installedError={skillsError}

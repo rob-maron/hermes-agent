@@ -2,6 +2,7 @@ import { CRON_ROUTE, SETTINGS_ROUTE } from '../routes'
 
 import type { AgentRouteOwner } from './data'
 import {
+  agentCapabilityHref,
   agentConnectionsHref,
   agentSettingsSearch,
   type AgentSettingsSection,
@@ -12,7 +13,7 @@ import {
 export type AgentChoiceSheet = 'name' | 'style' | 'model' | 'approvals'
 
 /** A collection is its own full page: names and switches, never the old settings list. */
-export type AgentCollection = 'skills' | 'actions' | 'plugins' | 'memory' | 'browser'
+export type AgentCollection = 'actions' | 'plugins' | 'memory' | 'browser'
 
 export type AgentPageRoute =
   | { kind: 'overview'; choice: null | AgentChoiceSheet }
@@ -20,6 +21,8 @@ export type AgentPageRoute =
   | { kind: 'routines' }
   /** An agent's connected apps live on the Connections page; the old Connected apps link redirects there. */
   | { kind: 'connections' }
+  /** An agent's skills are switched on Capabilities → Skills, opened on this agent; the old Skills links redirect there. */
+  | { kind: 'skills' }
   | { kind: 'instructions' }
   | { kind: 'collection'; collection: AgentCollection }
   | { kind: 'legacy'; section: AgentSettingsSection }
@@ -41,7 +44,6 @@ const CHOICE_TABS: Record<AgentChoiceSheet, string> = {
 const COLLECTION_SECTIONS: Partial<Record<AgentSettingsSection, AgentCollection>> = {
   memory: 'memory',
   tools: 'actions',
-  skills: 'skills',
   plugins: 'plugins',
   browser: 'browser'
 }
@@ -110,6 +112,10 @@ function sectionRoute(params: URLSearchParams, section: AgentSettingsSection): A
     return { kind: 'overview', choice }
   }
 
+  if (section === 'skills' && !deepLink) {
+    return { kind: 'skills' }
+  }
+
   const collection = COLLECTION_SECTIONS[section]
 
   if (collection && !deepLink) {
@@ -141,6 +147,8 @@ export function agentPageHref(owner: AgentRouteOwner, route: AgentPageRoute): st
       return CRON_ROUTE
     case 'connections':
       return agentConnectionsHref(owner)
+    case 'skills':
+      return agentCapabilityHref('skills', owner)
     case 'instructions':
       set('panel', 'settings')
       set('tab', 'agent:instructions')
@@ -150,8 +158,7 @@ export function agentPageHref(owner: AgentRouteOwner, route: AgentPageRoute): st
         actions: ['capabilities', 'toolsets'],
         plugins: ['capabilities', 'plugins'],
         browser: ['settings', 'config:browser'],
-        memory: ['settings', 'config:memory'],
-        skills: ['capabilities', 'skills']
+        memory: ['settings', 'config:memory']
       }[route.collection] as [string, string]
 
       set('panel', target[0])
