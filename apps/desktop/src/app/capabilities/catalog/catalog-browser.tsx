@@ -274,6 +274,27 @@ const memoCatalogTags = memoArgs((visible: CatalogEntry[], selected: string[], l
   catalogTags(visible, selected, limit)
 )
 
+/** The facets and facet menus with a fixed source filter (the Skills page's sources view) in place of
+ *  the chosen sources: the menus offer only those sources' categories and tags, and no source facet. */
+const scopedFacets = (
+  chosen: CatalogFacets,
+  visible: CatalogEntry[],
+  kind: CatalogKind,
+  labels: Record<string, string> | undefined,
+  only: string[] | undefined
+) => {
+  const facets = withOnlySources(chosen, only)
+  const scoped = onlySourceRows(visible, only)
+
+  return {
+    categories: memoCatalogCategories(scoped),
+    facets,
+    scoped,
+    sourceFacets: memoSourceFacets(visible, kind, labels, only),
+    tags: memoCatalogTags(scoped, facets.tags, TAG_LIMIT)
+  }
+}
+
 function CatalogEntryInstall({
   entry,
   installed,
@@ -1344,8 +1365,6 @@ export const CatalogBrowser = memo(function CatalogBrowser({
   const filters = useCatalogFilters(kind, resetSelection)
   const { chooseCategory, restore, setSort, setSortQuiet, sort: sortChoice, toggleCategory, toggleTag } = filters
   useSourceRetirement(sources, filters.facets.sources, filters.dropSources)
-  // A fixed source filter (the Skills page's sources view) stands in for the chosen sources.
-  const facets = withOnlySources(filters.facets, onlySources)
 
   // `auto` follows the query: Relevance while searching, the kind's browse default otherwise. An
   // explicit pick (Name, Newest, …) sticks until the user changes it.
@@ -1391,12 +1410,9 @@ export const CatalogBrowser = memo(function CatalogBrowser({
 
   const { entries, visible, updateCount } = catalogRows(data ?? NO_ROWS, installed, matchInstalled, isSuperseded, sources)
 
+  const { categories, facets, scoped, sourceFacets, tags } = scopedFacets(filters.facets, visible, kind, sources, onlySources)
   const filtered = catalogResults(visible, facets, deferredQuery, isInstalled, kind, sort, sources)
   const visibleById = memoCatalogById(visible)
-  const scoped = onlySourceRows(visible, onlySources)
-  const categories = memoCatalogCategories(scoped)
-  const sourceFacets = memoSourceFacets(visible, kind, sources, onlySources)
-  const tags = memoCatalogTags(scoped, facets.tags, TAG_LIMIT)
   const { grouping, resolveCategoryValues, chooseCategoryValue } = useSkillCategoryGrouping(redesign, kind, categories, chooseCategory)
 
   const discover = isDiscoverView(facets, deferredQuery, kind, sort, grouping)
@@ -1467,7 +1483,6 @@ export const CatalogBrowser = memo(function CatalogBrowser({
   }, [])
 
   const loadMore = useCallback(() => setLimit(value => value + PAGE_SIZE), [])
-
   // Installed entries get the owner's switch + ⋯ menu; the rest get a one-way +.
   // Hero cards and the detail have room to spell it out: "+ Install".
   const entryAction = useCallback(
@@ -1523,7 +1538,6 @@ export const CatalogBrowser = memo(function CatalogBrowser({
     ),
     [drill, entryAction, openEntry, searchFor, toggleTag]
   )
-
   const details = selected ? (
     <CatalogDetail
       action={entryAction(selected, true, 'detail')}
