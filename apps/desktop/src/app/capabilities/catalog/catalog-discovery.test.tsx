@@ -84,6 +84,21 @@ describe('provider shelf paging', () => {
     expect(button.disabled).toBe(true)
   })
 
+  it('leads the team shelf with the skills most teammates use, then by name', () => {
+    const used = (name: string, sourceUsage?: number) => ({ ...rows[0]!, id: name, name, search: name, ...(sourceUsage === undefined ? {} : { sourceUsage }) }) as CatalogEntry
+    const container = render(
+      <CatalogDiscovery
+        card={item => <article key={item.id}>{item.name}</article>}
+        entries={[used('alpha'), used('beta', 3), used('gamma', 7), used('delta')]}
+        kind="skills"
+        onCategory={() => {}}
+        sources={{ [team]: 'Team skills' }}
+      />
+    ).container
+    const names = [...container.querySelectorAll(`[data-catalog-section="${team}"] article`)].map(node => node.textContent)
+    expect(names).toEqual(['gamma', 'beta', 'alpha', 'delta'])
+  })
+
   it('shows no load-more on a shelf whose source has no further page', () => {
     const exhausted = renderShelf({ sources: ['plugin.other.team'], pending: false, onMore: () => {} })
     expect([...exhausted.querySelectorAll('button')].some(node => node.textContent?.startsWith('Load more'))).toBe(false)

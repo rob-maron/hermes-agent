@@ -8,7 +8,7 @@ import { Codicon } from '@/components/ui/codicon'
 import { useI18n } from '@/i18n'
 import { memoArgs } from '@/lib/memo-args'
 
-import { BENTO_COLUMNS, packBento } from './catalog-bento'
+import { BENTO_COLUMNS, byUse, packBento } from './catalog-bento'
 import type { CatalogCardVariant } from './catalog-card'
 import { pluginTier, type PluginTier } from './catalog-curation'
 import { type CatalogEntry, type CatalogKind, catalogLabel } from './catalog-data'
@@ -165,7 +165,8 @@ const discoveryShelves = memoArgs(
 export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, card, onCategory, onSource, sources, sourceMore, actions, narrowed, byCategory }: {
   entries: CatalogEntry[]
   kind: CatalogKind
-  card: (entry: CatalogEntry, index: number, variant: CatalogCardVariant, placement?: React.CSSProperties) => ReactNode
+  /** `shelved`: the card sits in its source's own shelf, so it need not name the source. */
+  card: (entry: CatalogEntry, index: number, variant: CatalogCardVariant, placement?: React.CSSProperties, shelved?: boolean) => ReactNode
   onCategory: (category: string) => void
   onSource?: (source: string) => void
   sources?: Record<string, string>
@@ -217,7 +218,7 @@ export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, 
 
     return () => observer.disconnect()
   }, [hasMoreShelves, categoryLimit])
-  const renderPacked = (packed: ReturnType<typeof packBento>) => (
+  const renderPacked = (packed: ReturnType<typeof packBento>, shelved = false) => (
     <div className="catalog-bento" data-catalog-hover-group>
       {packed.map(tile =>
         card(tile.entry, tile.row, tile.variant, {
@@ -225,7 +226,7 @@ export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, 
           '--bento-y': tile.row + 1,
           '--bento-w': tile.w,
           '--bento-h': tile.h
-        } as React.CSSProperties)
+        } as React.CSSProperties, shelved)
       )}
     </div>
   )
@@ -241,7 +242,7 @@ export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, 
         </section>
       )}
       {providerShelves.map(({ source, label, items }, index) => {
-        const packed = packBento(items, BENTO_COLUMNS, undefined, index % 2 === 1)
+        const packed = packBento(items, BENTO_COLUMNS, undefined, index % 2 === 1, byUse)
 
         return (
           <section data-catalog-section={source} key={source}>
@@ -263,7 +264,7 @@ export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, 
                 </Button>
               )}
             </header>
-            {renderPacked(packed)}
+            {renderPacked(packed, true)}
             <ProviderMoreButton labels={sources} more={sourceMore} sources={[source]} />
           </section>
         )

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { agentCapabilityCopy } from '../ui/agent-capability-copy'
 
-import { agentCatalogSections, agentCatalogTags } from './agent-catalog-sections'
+import { agentCatalogSections, agentCatalogTags, SECTION_PREVIEW } from './agent-catalog-sections'
 import type { CatalogEntry } from './catalog-data'
 
 const copy = agentCapabilityCopy('en')
@@ -40,6 +40,21 @@ describe('agentCatalogSections', () => {
       ['Not added to this agent', ['dynamic-workflow']]
     ])
     expect(sections[3]!.describe(7, 58)).toBe('Ship with every agent. Showing 7 of 58.')
+  })
+
+  it('opens each installed section on its most used skills, by name after that', () => {
+    const own = (id: string, usage?: number) => entry(id, { source: 'local', usage })
+
+    const [yours] = agentCatalogSections({
+      kind: 'skills',
+      copy,
+      entries: [own('zeta', 2), own('alpha'), own('beta', 9), own('gamma'), own('delta', 2), own('eta'), own('theta')],
+      isInstalled: () => true,
+      byUse: true
+    })
+
+    expect(yours!.entries.map(item => item.id)).toEqual(['beta', 'delta', 'zeta', 'alpha', 'eta', 'gamma', 'theta'])
+    expect(yours!.preview).toBe(SECTION_PREVIEW)
   })
 
   it('keeps app-wide desktop plugins apart from the agent’s own copies', () => {

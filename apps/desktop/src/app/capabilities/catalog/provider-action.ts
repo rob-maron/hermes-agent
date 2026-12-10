@@ -10,6 +10,7 @@ import type { CatalogAction, CatalogOperation } from '@/types/skill-catalog'
 
 import type { CatalogEntry } from './catalog-data'
 import { PROVIDER_CATALOG_KEY } from './provider-catalog'
+import { reviewConsent } from './provider-consent'
 
 export function useProviderAction(profile: ProfileScope) {
   const pin = capabilityScoped(profile)
@@ -19,6 +20,8 @@ export function useProviderAction(profile: ProfileScope) {
   const state = identifier ? saved[providerActionKey(scope, identifier)] ?? null : null
 
   const save = (next: ProviderAction) => $providerActions.setKey(providerActionKey(scope, next.identifier), next)
+  // A resumed review keeps the name its first review had.
+  const previousName = (target: string) => $providerActions.get()[providerActionKey(scope, target)]?.name
 
   const refresh = () => {
     for (const key of ['skills-list', 'official-skills', 'skill-hub-sources', PROVIDER_CATALOG_KEY]) {
@@ -40,31 +43,34 @@ export function useProviderAction(profile: ProfileScope) {
 
   // Every action, including resuming a pending or unknown outcome, starts from a fresh provider
   // review: the provider binds that review to its own pending operation. Nothing replays a token.
-  const review = async (target: string, action: CatalogAction, version?: string | null) => {
+  // Returns the review it saved, so a one-click install can go straight on to confirm it.
+  const review = async (target: string, action: CatalogAction, version?: string | null, quick = false, name = previousName(target)) => {
     if (state?.busy) { return }
     const previous = $providerActions.get()[providerActionKey(scope, target)]
     select(target)
 
     if (previous?.busy) { return }
 
-    save({ identifier: target, action, busy: true })
+    save({ identifier: target, action, busy: true, quick, name })
 
     try {
       const next = await reviewProvider(pin, target, action, version || undefined)
 
       if (next.identifier !== target || next.action !== action) { throw new Error('invalid_response') }
 
-      save({ identifier: target, action, busy: false, review: next })
+      save({ identifier: target, action, busy: false, review: next, quick, name })
+
+      return next
     } catch (error) {
-      save({ identifier: target, action, busy: false, error: String(error) })
+      save({ identifier: target, action, busy: false, error: String(error), name })
     }
   }
 
   const begin = (entry: CatalogEntry, action: CatalogAction) =>
-    review(entry.identifier, action, action === 'update' ? entry.management?.latest_version : entry.version)
+    review(entry.identifier, action, action === 'update' ? entry.management?.latest_version : entry.version, false, entry.name)
 
-  const confirm = async (acknowledgements: string[]) => {
-    const snapshot = identifier ? $providerActions.get()[providerActionKey(scope, identifier)] : undefined
+  const confirmTarget = async (target: string, acknowledgements: string[]) => {
+    const snapshot = $providerActions.get()[providerActionKey(scope, target)]
 
     if (!snapshot?.review || snapshot.busy) { return }
     const exactAcknowledgements = snapshot.acknowledgements ?? acknowledgements
@@ -79,10 +85,43 @@ export function useProviderAction(profile: ProfileScope) {
     } catch (error) {
       const message = String(error)
       const needsReview = /review_changed|review_expired|ownership_conflict|policy_denied|permission_denied|consent_required/.test(message)
-      save({ ...confirming, busy: false, review: needsReview ? undefined : snapshot.review, uncertain: !needsReview, error: message })
+      // A failed one-click install shows its dialog, with the reason.
+      save({ ...confirming, busy: false, quick: false, review: needsReview ? undefined : snapshot.review, uncertain: !needsReview, error: message })
 
       // An unknown outcome may still have changed files: show the inventory as it now is.
       if (!needsReview) { refresh() }
+    }
+  }
+
+  const confirm = async (acknowledgements: string[]) => {
+    if (identifier) { await confirmTarget(identifier, acknowledgements) }
+  }
+
+  // One click from a card or the detail: a clean review (nothing to acknowledge, policy allows it)
+  // installs at once; a review that needs a decision, or one that fails, opens the review dialog.
+  const install = async (entry: CatalogEntry) => {
+    const next = await review(entry.identifier, 'install', entry.version, true, entry.name)
+    const key = providerActionKey(scope, entry.identifier)
+    const consent = next ? reviewConsent(next) : undefined
+
+    if (!next || !consent?.confirmable || consent.required.length) {
+      const current = $providerActions.get()[key]
+
+      if (current) { save({ ...current, quick: false }) }
+
+      return
+    }
+
+    await confirmTarget(entry.identifier, [])
+    const settled = $providerActions.get()[key]
+
+    if (!settled?.quick) { return }
+
+    if (settled.operation?.state === 'completed' && settled.operation.outcome === 'installed') {
+      $providerActions.setKey(key, undefined)
+      select(null)
+    } else {
+      save({ ...settled, quick: false })
     }
   }
 
@@ -104,5 +143,8 @@ export function useProviderAction(profile: ProfileScope) {
   // A share offers one of the profile's own skills to a source: the item is the local skill's name.
   const share = (source: string, skillName: string) => review(`${source}:${skillName}`, 'share')
 
-  return { state, begin, share, confirm, resume, close }
+  // The review dialog shows unless a one-click install is still going without needing a decision.
+  const reviewing = Boolean(state && !state.quick)
+
+  return { state, reviewing, begin, install, share, confirm, resume, close }
 }

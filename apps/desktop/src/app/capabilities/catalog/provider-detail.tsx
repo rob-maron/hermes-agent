@@ -9,11 +9,13 @@ import type { CatalogAction, CatalogSource } from '@/types/skill-catalog'
 import { CatalogAlert } from './catalog-alert'
 import type { CatalogEntry } from './catalog-data'
 import { PROVIDER_PREVIEW_KEY, type useProviderCatalog, type useProviderUpdates } from './provider-catalog'
+import { SkillPreview } from './skill-preview'
 
-export function ProviderActions({ entry, onAction, disabled }: { entry: CatalogEntry; onAction: (entry: CatalogEntry, action: CatalogAction) => void; disabled: boolean }) {
+/** The entry's reviewed actions as buttons; `actions` narrows them (install has its own one-click +). */
+export function ProviderActions({ entry, onAction, disabled, actions: only }: { entry: CatalogEntry; onAction: (entry: CatalogEntry, action: CatalogAction) => void; disabled: boolean; actions?: CatalogAction[] }) {
   const { t } = useI18n()
   const c = t.catalog.provider
-  const actions = entry.management?.actions ?? entry.provider!.actions
+  const actions = only ?? entry.management?.actions ?? entry.provider!.actions
 
   return <span className="inline-flex flex-wrap gap-2">{actions.map(action => <Button
     aria-label={action === 'install' ? `${t.catalog.install} ${entry.name}` : c.review(c.actions[action])}
@@ -43,11 +45,13 @@ export function ProviderDetail({ entry, profile }: { entry: CatalogEntry; profil
     staleTime: 60_000, retry: false
   })
 
-  return <section className="space-y-3">
-    <p>{c.status[entry.management?.managed_state ?? entry.provider!.managed_state]}</p>
-    {entry.management?.managed_state === 'installed' && <p>{c.managed}</p>}
-    {query.isPending && <p role="status">{t.skills.loading}</p>}
-    {query.error && <><p role="alert">{query.error.message}</p><Button onClick={() => void query.refetch()} size="sm" variant="secondary">{t.catalog.retry}</Button></>}
-    {query.data && <><h4>{c.preview}</h4><pre className="whitespace-pre-wrap break-words text-xs text-(--ui-text-secondary)">{query.data.skill_md}</pre></>}
+  // The same preview a share or install review shows, so a team skill reads one way everywhere; the
+  // detail's own header already names and describes it, so the card keeps only the sections.
+  return <section className="grid gap-3">
+    <p className="text-xs text-(--ui-text-secondary)">{c.status[entry.management?.managed_state ?? entry.provider!.managed_state]}</p>
+    {entry.management?.managed_state === 'installed' && <p className="text-xs text-(--ui-text-secondary)">{c.managed}</p>}
+    {query.error ? <><p role="alert">{query.error.message}</p><Button onClick={() => void query.refetch()} size="sm" variant="secondary">{t.catalog.retry}</Button></> : (
+      <SkillPreview files={query.data?.files.map(file => file.path) ?? []} skillMd={query.data?.skill_md} />
+    )}
   </section>
 }

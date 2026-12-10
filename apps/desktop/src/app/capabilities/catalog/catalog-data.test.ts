@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { fetchCatalog, parseCatalog } from './catalog-data'
+import { catalogAuthor, fetchCatalog, parseCatalog } from './catalog-data'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -150,4 +150,15 @@ describe('plugin-served usage', () => {
 
     expect([entry.sourceUsage, entry.usage]).toEqual([341, undefined])
   })
+})
+
+it('names who shared a team skill, and says "you" for the viewer\'s own', () => {
+  const shared = { sharedBy: (name: string) => `Shared by ${name}`, sharedByYou: 'Shared by you' }
+  const provider = { label: 'Team skills' } as Parameters<typeof catalogAuthor>[0]['provider']
+  const row = (author: string) => ({ author, source: 'plugin.team', provider })
+
+  expect(catalogAuthor(row('Ada Lovelace'), shared)).toBe('Shared by Ada Lovelace')
+  expect(catalogAuthor(row('You'), shared)).toBe('Shared by you')
+  expect(catalogAuthor(row(''), shared)).toBe('')
+  expect(catalogAuthor({ author: 'NousResearch', source: 'official' }, shared)).toBe('NousResearch')
 })

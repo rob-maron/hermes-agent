@@ -3,6 +3,7 @@ import './catalog.css'
 import { type CSSProperties, memo, type ReactNode, useState } from 'react'
 
 import { RowButton } from '@/components/ui/row-button'
+import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 
 import { catalogAuthor, type CatalogEntry, catalogLabel } from './catalog-data'
@@ -72,6 +73,8 @@ interface CatalogCardProps {
   onTag: (tag: string) => void
   onSearch: (value: string) => void
   style?: CSSProperties
+  /** In its source's own shelf (Team skills), whose heading already names the source. */
+  shelved?: boolean
 }
 
 const isEditorialArt = (entry: CatalogEntry) => Boolean(entry.imageUrl?.includes('official-art'))
@@ -79,10 +82,10 @@ const isEditorialArt = (entry: CatalogEntry) => Boolean(entry.imageUrl?.includes
 /** Every card shows its artwork, the hero included (its slot is the right 42%, see catalog-discovery.css). */
 const showsCardImage = (entry: CatalogEntry) => Boolean(entry.imageUrl)
 
-function CatalogCardFooter({ entry, action, hero }: { entry: CatalogEntry; action: ReactNode; hero: boolean }) {
+function CatalogCardFooter({ entry, action, hero, shelved }: { entry: CatalogEntry; action: ReactNode; hero: boolean; shelved?: boolean }) {
   return (
     <div className="catalog-card-footer">
-      <CatalogHeaderMeta entry={entry} />
+      <CatalogHeaderMeta entry={entry} shelved={shelved} />
       <span className="flex shrink-0 items-center gap-3">
         <CatalogRating entry={entry} />
         {hero && <span className="catalog-hero-action relative z-10 shrink-0">{action}</span>}
@@ -91,7 +94,10 @@ function CatalogCardFooter({ entry, action, hero }: { entry: CatalogEntry; actio
   )
 }
 
-export const CatalogCard = memo(function CatalogCard({ entry, action, accentIndex, onOpen, onCategory, onTag, onSearch, variant = 'default', style }: CatalogCardProps) {
+export const CatalogCard = memo(function CatalogCard({ entry, action, accentIndex, onOpen, onCategory, onTag, onSearch, variant = 'default', style, shelved }: CatalogCardProps) {
+  const { t } = useI18n()
+  const author = catalogAuthor(entry, t.catalog.provider)
+
   return (
     <article
       className={cn(
@@ -106,7 +112,7 @@ export const CatalogCard = memo(function CatalogCard({ entry, action, accentInde
     >
       {showsCardImage(entry) && <CatalogImage className="catalog-card-image aspect-[2/1]" key={entry.imageUrl!} src={entry.imageUrl!} />}
       {variant !== 'default' && <div className="catalog-card-topline">
-        <span className="min-w-0 truncate" title={catalogAuthor(entry) || undefined}>{catalogAuthor(entry)}</span>
+        <span className="min-w-0 truncate" title={author || undefined}>{author}</span>
         {/* z-10: this slot precedes the title button, whose card-wide ::after
             would otherwise paint over it and swallow the click. */}
         {variant !== 'hero' && <span className="relative z-10 shrink-0">{action}</span>}
@@ -132,8 +138,8 @@ export const CatalogCard = memo(function CatalogCard({ entry, action, accentInde
         {/* In a fixed-height grid cell the description is what gives way. */}
         <div className="flex min-h-0 min-w-0 flex-col gap-2">
           {variant === 'default' && <span className="flex w-full items-center gap-2 text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)">
-            <span className="min-w-0 flex-1 truncate">{catalogAuthor(entry)}</span>
-            <CatalogHeaderMeta entry={entry} />
+            <span className="min-w-0 flex-1 truncate">{author}</span>
+            <CatalogHeaderMeta entry={entry} shelved={shelved} />
             <CatalogRating entry={entry} />
           </span>}
           <span className="catalog-card-description line-clamp-4 min-h-0 text-[length:var(--conversation-caption-font-size)] leading-relaxed text-(--ui-text-secondary)">
@@ -161,7 +167,7 @@ export const CatalogCard = memo(function CatalogCard({ entry, action, accentInde
           ) : null}
         </div>
       )}
-      {variant !== 'default' && <CatalogCardFooter action={action} entry={entry} hero={variant === 'hero'} />}
+      {variant !== 'default' && <CatalogCardFooter action={action} entry={entry} hero={variant === 'hero'} shelved={shelved} />}
     </article>
   )
 })

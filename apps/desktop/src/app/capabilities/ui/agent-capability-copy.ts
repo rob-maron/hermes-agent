@@ -7,6 +7,8 @@ export interface AgentCapabilityCopy {
   showAll: (count: number) => string
   moreTools: (count: number) => string
   less: string
+  /** A previewed section's closing row once opened: folds it back to its first rows. */
+  showFewer: string
   notAdded: string
   notAddedDesc: string
   tools: {
@@ -66,6 +68,7 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
     showAll: count => `Show all ${count}`,
     moreTools: count => `+${count} more`,
     less: 'Less',
+    showFewer: 'Show fewer',
     notAdded: 'Not added to this agent',
     notAddedDesc: 'In the catalog, not on this agent yet.',
     tools: {
@@ -122,6 +125,7 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
     showAll: count => `Tout afficher (${count})`,
     moreTools: count => `+${count} de plus`,
     less: 'Moins',
+    showFewer: 'Afficher moins',
     notAdded: 'Non ajoutés à cet agent',
     notAddedDesc: 'Dans le catalogue, pas encore sur cet agent.',
     tools: {
@@ -178,6 +182,7 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
     showAll: count => `Alle ${count} anzeigen`,
     moreTools: count => `+${count} weitere`,
     less: 'Weniger',
+    showFewer: 'Weniger anzeigen',
     notAdded: 'Nicht bei diesem Agenten',
     notAddedDesc: 'Im Katalog, aber noch nicht bei diesem Agenten.',
     tools: {
@@ -233,6 +238,7 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
     showAll: count => `Mostrar los ${count}`,
     moreTools: count => `+${count} más`,
     less: 'Menos',
+    showFewer: 'Mostrar menos',
     notAdded: 'No añadidos a este agente',
     notAddedDesc: 'En el catálogo, todavía no en este agente.',
     tools: {
@@ -288,6 +294,7 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
     showAll: count => `すべて表示（${count}）`,
     moreTools: count => `+${count}件`,
     less: '閉じる',
+    showFewer: '表示を減らす',
     notAdded: 'このエージェントに未追加',
     notAddedDesc: 'カタログにありますが、このエージェントにはまだありません。',
     tools: {
@@ -343,6 +350,7 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
     showAll: count => `显示全部 ${count} 项`,
     moreTools: count => `+${count} 个`,
     less: '收起',
+    showFewer: '显示更少',
     notAdded: '未添加到此智能体',
     notAddedDesc: '在目录中，但尚未添加到此智能体。',
     tools: {
@@ -397,6 +405,7 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
     showAll: count => `顯示全部 ${count} 項`,
     moreTools: count => `+${count} 個`,
     less: '收合',
+    showFewer: '顯示較少',
     notAdded: '未加入此智慧體',
     notAddedDesc: '在目錄中，但尚未加入此智慧體。',
     tools: {
@@ -451,6 +460,7 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
     showAll: count => `Показать все (${count})`,
     moreTools: count => `ещё ${count}`,
     less: 'Свернуть',
+    showFewer: 'Показать меньше',
     notAdded: 'Не добавлены этому агенту',
     notAddedDesc: 'Есть в каталоге, но ещё не у этого агента.',
     tools: {
@@ -506,6 +516,7 @@ const COPY: Record<BundledLocale, AgentCapabilityCopy> = {
     showAll: count => `عرض الكل (${count})`,
     moreTools: count => `+${count} أخرى`,
     less: 'أقل',
+    showFewer: 'عرض أقل',
     notAdded: 'غير مضافة لهذا الوكيل',
     notAddedDesc: 'موجودة في الكتالوج، وليست لدى هذا الوكيل بعد.',
     tools: {

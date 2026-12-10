@@ -46,7 +46,7 @@ function CatalogDetailHeader({ entry, action, dialog }: { entry: CatalogEntry; a
                 {action && <span className="shrink-0">{action}</span>}
               </div>
               <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-(--ui-text-tertiary)">
-                <span className="min-w-0 truncate">{catalogAuthor(entry)}</span>
+                <span className="min-w-0 truncate">{catalogAuthor(entry, t.catalog.provider)}</span>
                 <CatalogHeaderMeta entry={entry} />
               </div>
             </div>

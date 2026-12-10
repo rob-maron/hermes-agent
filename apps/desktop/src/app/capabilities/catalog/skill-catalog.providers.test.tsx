@@ -13,6 +13,7 @@ import official from './provider-fixtures/official-ready.json'
 import stock from './provider-fixtures/official-stock.json'
 import preview from './provider-fixtures/preview-ready.json'
 import review from './provider-fixtures/review-acknowledge.json'
+import cleanReview from './provider-fixtures/review-install.json'
 import search from './provider-fixtures/search-first-page.json'
 import pageTwo from './provider-fixtures/search-page-two.json'
 import updatesReady from './provider-fixtures/updates-ready.json'
@@ -67,9 +68,14 @@ function setup(skills: SkillInfo[] = [], scope = profile) {
   return render(<QueryClientProvider client={queryClient}><SkillCatalog {...props} /></QueryClientProvider>)
 }
 
+// Cards in the Team skills shelf drop the chip its heading already shows; elsewhere they carry it.
+const teamArticles = () =>
+  screen.getAllByRole('article').filter(row =>
+    row.closest('[data-catalog-section]')?.querySelector('h2')?.textContent === 'Team skills' || row.textContent?.includes('Team skills'))
+
 async function teamCard() {
   return waitFor(() => {
-    const card = screen.getAllByRole('article').find(row => row.textContent?.includes('Team skills'))
+    const card = teamArticles()[0]
     expect(card).toBeDefined()
 
     return card!
@@ -179,8 +185,26 @@ it('keeps the public snapshot footer off a provider row in the list detail', asy
   open('github:github:org/example')
   expect(screen.getByText(/Browsing never contacts source repositories/)).toBeTruthy()
   open(identifier)
-  await screen.findByText('Skill preview')
+  await screen.findByRole('button', { name: 'SKILL.md' })
   expect(screen.queryByText(/Browsing never contacts source repositories/)).toBeNull()
+})
+
+it('drops the source chip on cards inside the Team skills shelf, whose heading names it', async () => {
+  setup()
+  const card = await teamCard()
+  expect(within(card).getByRole('button', { name: 'Example skill' })).toBeTruthy()
+  expect(within(card).queryByText('Team skills')).toBeNull()
+})
+
+// A clean review (nothing to acknowledge, policy allows it) installs from the card's + with no dialog.
+it('installs a team skill from its card in one click when its review needs no decision', async () => {
+  reviewResponse = cleanReview
+  setup()
+  fireEvent.click(within(await teamCard()).getByRole('button', { name: 'Install Example skill' }))
+  await waitFor(() => expect(requests('confirm')).toHaveLength(1))
+  expect(requests('confirm')[0]![0].body).toMatchObject({ review_token: cleanReview.review_token, acknowledgements: [] })
+  await waitFor(() => expect(Object.values($providerActions.get()).filter(Boolean)).toEqual([]))
+  expect(screen.queryByRole('dialog')).toBeNull()
 })
 
 it('bootstraps descriptors without hub installs and keeps same-named public and provider cards distinct', async () => {
@@ -208,8 +232,8 @@ it('keeps two owners with the same catalog name and item distinct', async () => 
     return original(request)
   })
   setup()
-  await waitFor(() => expect(screen.getAllByRole('article').filter(article => article.textContent?.includes('Team skills'))).toHaveLength(2))
-  const teamRows = screen.getAllByRole('article').filter(article => article.textContent?.includes('Team skills'))
+  await waitFor(() => expect(teamArticles()).toHaveLength(2))
+  const teamRows = teamArticles()
   expect(teamRows).toHaveLength(2)
   fireEvent.click(within(teamRows[1]).getByRole('button', { name: 'Install Example skill' }))
   await waitFor(() => expect(api.mock.calls.find(([request]) => request.path.endsWith('/review'))?.[0].body.identifier).toBe(secondIdentifier))
@@ -401,12 +425,12 @@ it('previews uninstalled bytes and confirms only the exact individually acknowle
   setup()
   const card = await teamCard()
   fireEvent.click(within(card).getByRole('button', { name: 'Example skill' }))
-  await screen.findByText(/Follow the approved plan/)
+  await screen.findByRole('button', { name: 'SKILL.md' })
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Install Example skill' }))
-  const dialog = await screen.findByRole('dialog', { name: 'Review install' })
+  const dialog = await screen.findByRole('dialog', { name: 'Install Example skill' })
   const confirm = await within(dialog).findByRole<HTMLButtonElement>('button', { name: 'Confirm install' })
   expect(confirm.disabled).toBe(true)
-  expect(within(dialog).getByText('SKILL.md')).toBeTruthy()
+  expect(within(dialog).getByRole('button', { name: 'SKILL.md' })).toBeTruthy()
   fireEvent.click(within(dialog).getByRole('checkbox', { name: /This skill describes network access/ }))
   expect(confirm.disabled).toBe(false)
   fireEvent.click(confirm)
@@ -419,7 +443,7 @@ it.each(['block', 'unavailable'])('never confirms %s policy even if a malformed 
   reviewResponse = { ...review, scan: { ...review.scan, policy } }
   setup()
   fireEvent.click(within(await teamCard()).getByRole('button', { name: 'Install Example skill' }))
-  const dialog = await screen.findByRole('dialog', { name: 'Review install' })
+  const dialog = await screen.findByRole('dialog', { name: 'Install Example skill' })
   await within(dialog).findByText('Review the finding.')
   expect(within(dialog).queryByRole('button', { name: 'Confirm install' })).toBeNull()
 })
@@ -489,7 +513,7 @@ it.each(['remount', 'profile', 'connectionId'] as const)('after %s, an unknown o
     const other = { ...profile, [transition]: 'other' }
     view.rerender(<QueryClientProvider client={queryClient}><SkillCatalog profile={other} renderInstalledDetail={() => null} skills={[]} /></QueryClientProvider>)
     await teamCard()
-    expect(screen.queryByRole('dialog', { name: 'Review install' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Install Example skill' })).toBeNull()
     view.rerender(<QueryClientProvider client={queryClient}><SkillCatalog profile={profile} renderInstalledDetail={() => null} skills={[]} /></QueryClientProvider>)
   }
 
@@ -505,7 +529,7 @@ it.each(['pending', 'unknown'] as const)('keeps a %s outcome visible without sta
   confirmResponse = { ...completed, state, outcome: null }
   setup()
   await confirmInstall()
-  const dialog = await screen.findByRole('dialog', { name: 'Review install' })
+  const dialog = await screen.findByRole('dialog', { name: 'Install Example skill' })
   await within(dialog).findByText(state === 'pending' ? 'Operation pending' : 'Outcome unknown', { selector: '[role="status"]' })
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)) })
   expect(within(dialog).queryByRole('button', { name: 'Confirm install' })).toBeNull()
@@ -609,7 +633,7 @@ it('keeps one working provider visible when another source fails', async () => {
   })
   setup()
   await screen.findByText('Other source offline')
-  expect(screen.getAllByRole('article').some(article => article.textContent?.includes('Team skills'))).toBe(true)
+  expect(teamArticles().length).toBeGreaterThan(0)
 })
 
 it('keeps a same-named public card visible beside a team install', async () => {
@@ -807,7 +831,7 @@ it.each(['connectionId', 'profile'] as const)('drops a pending review on %s swit
   await waitFor(() => expect(resolve).toBeTruthy())
   view.rerender(<QueryClientProvider client={queryClient}><SkillCatalog profile={{ ...profile, [field]: 'other' }} renderInstalledDetail={() => null} skills={[]} /></QueryClientProvider>)
   await act(async () => resolve(review))
-  expect(screen.queryByRole('dialog', { name: 'Review install' })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: 'Install Example skill' })).toBeNull()
   expect(api.mock.calls.some(([request]) => request.path.endsWith('/confirm'))).toBe(false)
 })
 
@@ -983,11 +1007,11 @@ it('re-enable after paging starts from a fresh first page', async () => {
 it('re-enable refetches the preview instead of serving the pre-disable one', async () => {
   setup()
   fireEvent.click(within(await teamCard()).getByRole('button', { name: 'Example skill' }))
-  await screen.findByText(/Follow the approved plan/)
+  await screen.findByRole('button', { name: 'SKILL.md' })
   fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0])
   await disableThenEnable()
   fireEvent.click(within(await teamCard()).getByRole('button', { name: 'Example skill' }))
-  await screen.findByText(/Follow the approved plan/)
+  await screen.findByRole('button', { name: 'SKILL.md' })
   expect(api.mock.calls.filter(([request]) => request.path.includes('/preview'))).toHaveLength(2)
 })
 
@@ -1005,8 +1029,8 @@ it('a replacement owner never inherits the retired source pages', async () => {
   await teamCard()
   await disableThenEnable({ skills: [], provider_sources: [replacement] })
   await screen.findByRole('button', { name: 'Replacement skill' })
-  expect(screen.getAllByRole('article').filter(article => article.textContent?.includes('Team skills'))).toHaveLength(1)
-  expect(screen.getAllByRole('article').some(article => article.textContent?.includes('Team skills') && article.textContent.includes('Example skill'))).toBe(false)
+  expect(teamArticles()).toHaveLength(1)
+  expect(teamArticles().some(article => article.textContent?.includes('Example skill'))).toBe(false)
   const searched = searchCalls().map(([request]) => new URL(request.path, 'http://fixture').searchParams.get('source'))
   expect(searched.filter(id => id === source.id)).toHaveLength(1)
   expect(searched.at(-1)).toBe(replacement.id)
@@ -1123,7 +1147,7 @@ it('offers the update the provider check reports and reviews its latest version'
   const card = await teamCard()
   await within(card).findByText('Update')
   fireEvent.click(within(card).getByRole('button', { name: 'Review update' }))
-  await screen.findByRole('dialog', { name: 'Review update' })
+  await screen.findByRole('dialog', { name: 'Update Example skill' })
   expect(api.mock.calls.find(([request]) => request.path === '/api/skills/hub/review')?.[0].body).toEqual({ identifier, action: 'update', version: '2' })
 })
 

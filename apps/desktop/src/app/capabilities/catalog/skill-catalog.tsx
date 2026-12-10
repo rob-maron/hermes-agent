@@ -16,6 +16,7 @@ import type { CatalogSource } from '@/types/skill-catalog'
 import { isEditableProvenance } from '../skills/skill-provenance'
 import { skillSearchTerms } from '../skills/skills-data'
 
+import { CatalogAddButton } from './catalog-add-button'
 import { CatalogAlert } from './catalog-alert'
 import { CatalogBrowser } from './catalog-browser'
 import type { CatalogEntry } from './catalog-data'
@@ -34,6 +35,8 @@ interface SkillCatalogProps {
   installedOnly?: boolean
   /** The agent list sits in the Capabilities page frame; see CatalogBrowser. */
   pageFrame?: boolean
+  /** The agent installs land on, named when the page could pick another. */
+  installTarget?: string
   profile: ProfileScope
   query?: string
   onQueryChange?: (value: string) => void
@@ -118,6 +121,37 @@ const sharingSources = memoArgs((sources: CatalogSource[]) =>
   sources.filter(source => source.state === 'ready' && source.shares === true)
 )
 
+/** A team skill's controls. Install is one click: the Marketplace's + on a card, "Install" in the
+ *  detail. Update and removal stay reviewed; a managed skill's on/off switch sits beside them. */
+function ProviderEntryActions({ entry, surface, controller, target, toggle }: { entry: CatalogEntry; surface?: 'detail' | 'item'; controller: ReturnType<typeof useProviderAction>; target?: string; toggle: ReactNode }) {
+  const { t } = useI18n()
+  const offered = entry.management?.actions ?? entry.provider!.actions
+  const reviewed = offered.filter(action => action !== 'install')
+  const busy = Boolean(controller.state)
+
+  return (
+    <span className="inline-flex items-center gap-2">
+      {offered.includes('install') && (
+        <CatalogAddButton
+          disabled={busy}
+          installed={false}
+          installing={controller.state?.identifier === entry.identifier && controller.state.busy}
+          label={`${t.catalog.install} ${entry.name}`}
+          labeled={surface === 'detail'}
+          name={entry.name}
+          onInstall={() => void controller.install(entry)}
+          prominent={surface === 'detail'}
+          target={target}
+        />
+      )}
+      {reviewed.length > 0 && (
+        <ProviderActions actions={reviewed} disabled={busy} entry={entry} onAction={(item, action) => void controller.begin(item, action)} />
+      )}
+      {toggle}
+    </span>
+  )
+}
+
 const supplementalEntries = memoArgs((catalog: ReturnType<typeof installedSkillCatalog>, ...entries: CatalogEntry[]) =>
   withSourceEntries(catalog, entries)
 )
@@ -151,6 +185,7 @@ function ScopedSkillCatalog({
   skills,
   agentLayout,
   installedOnly,
+  installTarget,
   pageFrame,
   profile,
   query,
@@ -249,6 +284,7 @@ function ScopedSkillCatalog({
   const refreshSources = published.origin === 'hub' ? refreshHub : refreshOfficial
   const providers = useProviderCatalog(providerSources, profile, query ?? '')
   const providerAction = useProviderAction(profile)
+  const { reviewing } = providerAction
   const catalog = installedSkillCatalog(skills, hubData, officialData, updatesData, providerSources)
 
   const installIdentifier = (entry: CatalogEntry) => catalog.officialFor(entry)?.identifier ?? entry.installIdentifier
@@ -299,11 +335,12 @@ function ScopedSkillCatalog({
         <SkillsViewSwitch onChange={onViewChange} sourcesLabel={offered.label} value={shownView ?? 'yours'} />
       </div>
     )}
-    {providerAction.state && <ProviderReviewDialog controller={providerAction} key={`${providerAction.state.identifier}:${providerAction.state.action}`} />}
+    {/* A one-click install draws no dialog unless its review needs a decision. */}
+    {reviewing && <ProviderReviewDialog controller={providerAction} key={`${providerAction.state!.identifier}:${providerAction.state!.action}`} profile={profile} target={installTarget} />}
     <CatalogBrowser
       actions={actions}
       agentLayout={agentLayout}
-      detailSuppressed={!!providerAction.state}
+      detailSuppressed={reviewing}
       drilldownActive={drilldownActive}
       installedEntries={supplementalEntries(catalog, ...providers.entries)}
       installedOnly={installedOnly}
@@ -360,9 +397,7 @@ function ScopedSkillCatalog({
         const toggle = skill?.provider ? renderToggle?.(skill) : null
 
         if (entry.provider) {
-          const actions = <ProviderActions disabled={!!providerAction.state} entry={entry} onAction={(item, action) => void providerAction.begin(item, action)} />
-
-          return toggle ? <span className="inline-flex items-center gap-2">{actions}{toggle}</span> : actions
+          return <ProviderEntryActions controller={providerAction} entry={entry} surface={surface} target={installTarget} toggle={toggle} />
         }
 
         if (!skill) { return null }

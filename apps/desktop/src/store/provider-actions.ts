@@ -11,6 +11,10 @@ export interface ProviderAction {
   uncertain?: boolean
   acknowledgements?: string[]
   error?: string
+  /** A one-click install: no dialog while its review is clean; anything that needs a decision opens one. */
+  quick?: boolean
+  /** The skill's display name, for the review's title (an item id can be opaque). */
+  name?: string
 }
 
 // Window-lifetime action state, never discovery data or disk-persisted tokens: a confirm in

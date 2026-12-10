@@ -94,6 +94,20 @@ export interface CatalogTranslations {
     shareTo: (source: string) => string
     /** The review's line naming the local skill a share reads from. */
     shareFrom: string
+    /** A share review's title, naming the skill being offered. */
+    shareTitle: (name: string) => string
+    /** Who shared a team skill: a teammate's name, or the signed-in person. */
+    sharedBy: (name: string) => string
+    sharedByYou: string
+    shareVersion: (version: string) => string
+    /** A share review's folded list of the files it sends. */
+    shareFiles: (count: number) => string
+    shareSections: string
+    /** A review's title per action; a share's is `shareTitle`. */
+    titles: Record<'install' | 'update' | 'uninstall', (name: string) => string>
+    acceptAll: (count: number) => string
+    /** How many warnings a scan found, and across how many files when more than one. */
+    warnings: (count: number, files: number) => string
     managed: string
     loading: string
     empty: string

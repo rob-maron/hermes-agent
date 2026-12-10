@@ -51,11 +51,11 @@ it.each(surfaces)('%s does not repeat the provider badge as the author', surface
   expect(screen.getAllByText(row.provider.label)).toHaveLength(1)
 })
 
-it.each(surfaces)('%s prefers a real author over the provider label', surface => {
+it.each(surfaces)('%s names who shared it over the provider label', surface => {
   const [entry] = parseCatalog('skills', [{ ...row, author: 'A real author', provider: { ...row.provider, author: 'A real author' } }])
   mount(surface, entry)
 
-  expect(screen.getByText('A real author')).toBeTruthy()
+  expect(screen.getByText('Shared by A real author')).toBeTruthy()
   expect(entry.author).toBe('A real author')
 })
 

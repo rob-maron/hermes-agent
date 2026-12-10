@@ -838,9 +838,10 @@ describe('CapabilitiesView toolset management', { timeout: 60_000 }, () => {
       await waitFor(() => expect(getAgentRoster).toHaveBeenCalled())
       Element.prototype.scrollIntoView = vi.fn()
       const selector = await screen.findByRole('combobox')
-      expect(within(selector).getByText('default — This device (current)')).toBeTruthy()
+      // Rows sit under their machine; the trigger names this window's agent by name alone.
+      expect(within(selector).getByText('default')).toBeTruthy()
       fireEvent.click(selector)
-      fireEvent.click(await screen.findByRole('option', { name: 'inbox-bot — Homelab' }))
+      fireEvent.click(await screen.findByRole('option', { name: 'inbox-bot' }))
       await waitFor(() =>
         expect(screen.getByTestId('connectors-tab').getAttribute('data-profile')).toBe(
           JSON.stringify({ connectionId: 'homelab', profile: 'default' })
@@ -1183,10 +1184,10 @@ describe('CapabilitiesView plugins and tab counts', { timeout: 60_000 }, () => {
     try {
       await renderAt({ tab: 'toolsets' })
       fireEvent.click(await screen.findByRole('combobox'))
-      fireEvent.click(await screen.findByRole('option', { name: 'inbox-bot — Homelab' }))
+      fireEvent.click(await screen.findByRole('option', { name: 'inbox-bot' }))
 
       await waitFor(() => expect(getToolsets).toHaveBeenCalledWith({ connectionId: 'homelab', profile: served }))
-      expect(within(screen.getByRole('combobox')).getByText('inbox-bot — Homelab')).toBeTruthy()
+      expect(within(screen.getByRole('combobox')).getByText('inbox-bot · Homelab')).toBeTruthy()
     } finally {
       delete (window as { hermesDesktop?: unknown }).hermesDesktop
     }

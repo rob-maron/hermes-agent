@@ -38,6 +38,8 @@ interface SkillsTabProps {
   agentLayout?: boolean
   drilldownActive?: boolean
   onDrilldownChange?: (active: boolean) => void
+  /** The agent installs land on, named when the page could pick another. */
+  installTarget?: string
 }
 
 /** One management controller for the unified catalog, remounted on scope changes
@@ -57,6 +59,7 @@ function ScopedSkillsTab({
   agentControls = true,
   agentLayout = false,
   drilldownActive,
+  installTarget,
   onDrilldownChange
 }: SkillsTabProps) {
   const { t } = useI18n()
@@ -343,6 +346,7 @@ function ScopedSkillsTab({
         drilldownActive={drilldownActive}
         installedOnly={layout.installedOnly}
         installedPending={installedPending || Boolean(installedError)}
+        installTarget={installTarget}
         notice={notice}
         onDetailEscape={() => {
           if (!skillEditor) {

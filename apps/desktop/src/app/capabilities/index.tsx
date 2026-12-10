@@ -251,6 +251,7 @@ export function CapabilitiesView({
         drilldownActive={catalogDrilldown}
         installedError={skillsError}
         installedPending={!skills || skillsFailed}
+        installTarget={scope.target}
         key={`skills-${scope.key}`}
         onDrilldownChange={setCatalogDrilldown}
         onQueryChange={setQuery}
@@ -502,7 +503,7 @@ function PluginsElsewhere({ onOpenAgentSettings }: { onOpenAgentSettings: () => 
 
 /** The inventory's header owns the scope; an agent's own Plugins column names it. */
 function pluginsScopeSelector(agentControls: boolean, scope: CapabilityScope) {
-  return agentControls && scope.options.length > 1 ? <CapabilityScopeSelector compact scope={scope} /> : undefined
+  return agentControls && scope.options.length > 1 ? <CapabilityScopeSelector compact installs scope={scope} /> : undefined
 }
 
 /** `reload.mcp` reloads the window's chat, which is the ACTIVE agent's: an agent page showing
@@ -626,7 +627,7 @@ function capabilitiesHeaderActions(
   agentControls: boolean
 ): { secondary?: React.ReactNode; trailing?: React.ReactNode } {
   if (presentation.headerScope) {
-    return { trailing: mode === 'plugins' ? undefined : <CapabilityScopeSelector scope={scope} /> }
+    return { trailing: mode === 'plugins' ? undefined : <CapabilityScopeSelector installs={mode === 'skills'} scope={scope} /> }
   }
 
   if (agentControls) {
@@ -635,7 +636,7 @@ function capabilitiesHeaderActions(
 
   const scopeEl = (
     <div className="capability-header-scope" data-slot="capability-scope">
-      <CapabilityScopeSelector quiet scope={scope} />
+      <CapabilityScopeSelector installs={mode === 'plugins' || mode === 'skills'} quiet scope={scope} />
     </div>
   )
 

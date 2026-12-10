@@ -302,7 +302,8 @@ function CatalogEntryInstall({
   installing,
   kind,
   labeled,
-  onInstall
+  onInstall,
+  prominent
 }: {
   entry: CatalogEntry
   installed: boolean
@@ -311,6 +312,7 @@ function CatalogEntryInstall({
   kind: CatalogKind
   labeled?: boolean
   onInstall: () => void
+  prominent?: boolean
 }) {
   return (
     <CatalogAddButton
@@ -320,6 +322,7 @@ function CatalogEntryInstall({
       labeled={labeled}
       name={entry.name}
       onInstall={onInstall}
+      prominent={prominent}
     />
   )
 }
@@ -949,6 +952,34 @@ function AgentCatalogEmpty({
   )
 }
 
+interface SectionFooterInput {
+  section: AgentCatalogSection
+  shown: number
+  opened: boolean
+  searching: boolean
+  labels: { more: string; showAll: string; showFewer: string }
+  /** The library's paging, or opening its preview. */
+  onMore: () => void
+  onOpen: () => void
+  onFold: () => void
+}
+
+/** A section card's closing row: the library pages ("Show more"), a previewed section opens ("Show
+ *  all N") and, once open, folds back ("Show fewer"). A search shows every match, so nothing folds. */
+function sectionFooter({ section, shown, opened, searching, labels, onMore, onOpen, onFold }: SectionFooterInput) {
+  const total = section.entries.length
+
+  if (shown < total) {
+    return section.id === 'available'
+      ? <AgentCapabilityMore label={labels.more} onClick={onMore} />
+      : <AgentCapabilityMore label={labels.showAll} onClick={onOpen} />
+  }
+
+  const folds = section.preview !== undefined && opened && !searching && total > section.preview
+
+  return folds ? <AgentCapabilityMore label={labels.showFewer} onClick={onFold} /> : null
+}
+
 /** Installed only: library rows that reached the list (official optional skills ride along with the
  *  installed ones) stay on the library page. */
 const listedSections = (sections: AgentCatalogSection[], installedOnly: boolean | undefined) =>
@@ -1021,7 +1052,10 @@ function AgentCatalog({
 
   // Installed only: library rows that reached the list (official optional skills ride along with the
   // installed ones) stay on the library page.
-  const sections = listedSections(agentCatalogSections({ kind, entries, isInstalled, copy, sources }), installedOnly)
+  const sections = listedSections(
+    agentCatalogSections({ kind, entries, isInstalled, copy, sources, byUse: !query }),
+    installedOnly
+  )
 
   const browse = useLibraryHref(kind)
 
@@ -1086,19 +1120,17 @@ function AgentCatalog({
           return null
         }
 
-        const all = expanded.has(section.id) || Boolean(query)
+        const opened = expanded.has(section.id)
+        const all = opened || Boolean(query)
         // The library can hold ~100k entries: it opens on a preview, then pages, never "all".
         const cap = section.id === 'available' ? (all ? limit : AVAILABLE_PREVIEW) : all ? undefined : section.preview
         const shown = cap === undefined ? section.entries : section.entries.slice(0, cap)
         const total = section.entries.length
-        const expand = () => setExpanded(current => new Set(current).add(section.id))
 
-        const footer =
-          shown.length >= total ? null : section.id === 'available' ? (
-            <AgentCapabilityMore label={c.more} onClick={all ? onMore : expand} />
-          ) : (
-            <AgentCapabilityMore label={copy.showAll(total)} onClick={expand} />
-          )
+        const openSection = () => setExpanded(current => new Set(current).add(section.id))
+        const foldSection = () => setExpanded(current => new Set([...current].filter(id => id !== section.id)))
+
+        const footer = sectionFooter({ section, shown: shown.length, opened, searching: Boolean(query), labels: { more: c.more, showAll: copy.showAll(total), showFewer: copy.showFewer }, onMore: all ? onMore : openSection, onOpen: openSection, onFold: foldSection })
 
         return (
           <AgentCapabilitySection
@@ -1509,6 +1541,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
 
               onInstall(entry)
             }}
+            prominent={surface === 'detail'}
           />
         )
       )
@@ -1521,7 +1554,8 @@ export const CatalogBrowser = memo(function CatalogBrowser({
       entry: CatalogEntry,
       accentIndex: number,
       variant: CatalogCardVariant = 'default',
-      placement?: React.CSSProperties
+      placement?: React.CSSProperties,
+      shelved?: boolean
     ) => (
       <CatalogCard
         accentIndex={accentIndex}
@@ -1532,6 +1566,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
         onOpen={openEntry}
         onSearch={searchFor}
         onTag={toggleTag}
+        shelved={shelved}
         style={placement}
         variant={variant}
       />

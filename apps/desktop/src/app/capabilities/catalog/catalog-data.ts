@@ -99,12 +99,29 @@ export const catalogLabel = (value: string) =>
 /** The count a catalog card shows and "Most used" ranks by: the source's, when it reports one. */
 export const shownUsage = (entry: CatalogEntry) => entry.sourceUsage ?? entry.usage
 
+/** The name a team source (Collective Wisdom) gives the signed-in person as a skill's author. */
+const PROVIDER_VIEWER = 'You'
+
+type SharedByCopy = { sharedBy: (name: string) => string; sharedByYou: string }
+
 /** The author line beside the source badge: empty when there is no author or it would only repeat the badge.
- *  A provider row's badge is its provider label (`catalog-metadata.tsx`), so that label counts as the badge too. */
-export const catalogAuthor = ({ author, source, provider }: Pick<CatalogEntry, 'author' | 'source'> & Partial<Pick<CatalogEntry, 'provider'>>) => {
+ *  A provider row's badge is its provider label (`catalog-metadata.tsx`), so that label counts as the badge too.
+ *  With `shared`, a provider row reads "Shared by {name}", or "Shared by you" for the viewer's own. */
+export const catalogAuthor = (
+  { author, source, provider }: Pick<CatalogEntry, 'author' | 'source'> & Partial<Pick<CatalogEntry, 'provider'>>,
+  shared?: SharedByCopy
+) => {
   const badge = (provider?.label ?? catalogLabel(source)).toLowerCase()
 
-  return author.toLowerCase() === badge || author.toLowerCase() === catalogLabel(source).toLowerCase() ? '' : author
+  if (!author || author.toLowerCase() === badge || author.toLowerCase() === catalogLabel(source).toLowerCase()) {
+    return ''
+  }
+
+  if (!provider || !shared) {
+    return author
+  }
+
+  return author === PROVIDER_VIEWER ? shared.sharedByYou : shared.sharedBy(author)
 }
 
 const isoDate = (value: unknown) => (Number.isFinite(Date.parse(text(value))) ? text(value) : undefined)

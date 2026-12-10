@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useLocation } from 'react-router'
 
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { DesktopRosterAgent } from '@/global'
 import { getProfiles, type ProfileScope, profileScopeKey } from '@/hermes'
 import { useI18n } from '@/i18n'
@@ -19,7 +19,13 @@ export const CAPABILITY_PROFILES_KEY = ['capabilities-profiles'] as const
 
 interface ScopeOption {
   key: string
+  /** The agent's name. */
   label: string
+  /** Its machine, when the desktop reaches more than one. */
+  machine?: string
+  /** How the picked agent is named elsewhere, when that is more than its name: its machine too, when
+   *  that is not this window's. */
+  target?: string
   value: string
 }
 
@@ -36,6 +42,8 @@ export interface CapabilityScope {
   crossBackend: boolean
   /** Display name of the selected profile (the Plugins tab's Agent column). */
   label?: string
+  /** The agent installs land on, named only when the page could pick another. */
+  target?: string
   options: ScopeOption[]
   /** The redesign: the selected agent's machine has not said yet which profile serves it, so
    *  nothing should be written for it. */
@@ -148,10 +156,9 @@ export function useCapabilityScope({
 
       return rosterData.agents.map((agent: DesktopRosterAgent) => ({
         key: `${agent.connectionId}::${agent.profile}`,
-        label:
-          agent.connectionId === activeId
-            ? `${agent.profile} — ${agent.connectionLabel} (current)`
-            : `${agent.profile} — ${agent.connectionLabel}`,
+        label: agent.profile,
+        machine: agent.connectionLabel,
+        target: agent.connectionId === activeId ? undefined : `${agent.profile} · ${agent.connectionLabel}`,
         value: `${agent.connectionId}::${agent.profile}`
       }))
     }
@@ -162,6 +169,8 @@ export function useCapabilityScope({
       value: p.name
     }))
   }, [multiConnection, profilesData, rosterData])
+
+  const targetOf = (option?: ScopeOption) => (option ? (option.target ?? option.label) : undefined)
 
   // The selector's current value must match one option's value exactly. On the
   // roster path an ambient (non-override) scope is the active gateway's
@@ -200,10 +209,11 @@ export function useCapabilityScope({
   return {
     crossBackend: scopeConnectionId !== null && scopeConnectionId !== (activeGatewayConnectionId() ?? 'local'),
     key: scopeKey,
-    label: options.find(option => option.value === value)?.label,
+    label: targetOf(options.find(option => option.value === value)),
     onChange,
     options,
     profile: scopeProfile,
+    target: options.length > 1 ? targetOf(options.find(option => option.value === value)) : undefined,
     // An agent picked on another machine is addressed through that machine's roster (an alias
     // serves from another profile's home). Hold switches only while a cross-connection selection
     // actually awaits registry/roster resolution — local bare-string selections never wait, and a
@@ -238,19 +248,40 @@ function servedProfile(selection: ProfileScope, agents: DesktopRosterAgent[] | u
     : selection
 }
 
+/** The picker's rows, under a heading per machine when the desktop reaches more than one. */
+function groupedOptions(options: ScopeOption[]): { machine?: string; options: ScopeOption[] }[] {
+  const groups: { machine?: string; options: ScopeOption[] }[] = []
+
+  for (const option of options) {
+    const group = groups.find(row => row.machine === option.machine)
+
+    if (group) {
+      group.options.push(option)
+    } else {
+      groups.push({ machine: option.machine, options: [option] })
+    }
+  }
+
+  return groups
+}
+
 /**
  * Scope selector, shown above EVERY Capabilities tab (Skills, Tools, MCP,
  * Plugins). Lets the user configure ANY profile's capabilities — on any
  * registered gateway — without switching the whole app. Only meaningful with
- * >1 option; hidden otherwise to avoid clutter.
+ * >1 option; hidden otherwise to avoid clutter. Where the page installs things it
+ * says so ("Install to"), so it reads as the destination, not a filter.
  */
 export function CapabilityScopeSelector({
   compact = false,
+  installs = false,
   quiet = false,
   scope
 }: {
   /** In Plugins, the selector belongs only to the Agent column. */
   compact?: boolean
+  /** The page installs onto the picked agent (Skills, Plugins). */
+  installs?: boolean
   /** In the redesigned header the trigger names the scope itself; its look is the header's. */
   quiet?: boolean
   scope: CapabilityScope
@@ -261,33 +292,36 @@ export function CapabilityScopeSelector({
     return null
   }
 
+  const caption = installs ? t.catalog.installTo : t.skills.configuringProfile
+  const selected = scope.options.find(option => option.value === scope.value)
+
   return (
     <div className={cn('flex min-w-0 items-center gap-2', compact && 'flex-1')}>
-      {!compact && !quiet && (
-        <span className="text-[0.7rem] font-medium text-(--ui-text-tertiary)">{t.skills.configuringProfile}</span>
-      )}
+      {!compact && !quiet && <span className="text-[0.7rem] font-medium text-(--ui-text-tertiary)">{caption}</span>}
       <Select onValueChange={scope.onChange} value={scope.value}>
         <SelectTrigger
-          aria-label={quiet ? t.skills.configuringProfile : undefined}
-          className={quiet ? undefined : cn('text-xs', compact ? 'h-6 min-w-0 w-full px-2 truncate' : 'h-7 w-56')}
+          aria-label={quiet || compact ? caption : undefined}
+          className={quiet ? 'gap-1.5' : cn('text-xs', compact ? 'h-6 min-w-0 w-full px-2 truncate' : 'h-7 w-56')}
         >
-          {compact ? (
-            <span className="min-w-0 truncate" data-slot="compact-select-value">
-              <SelectValue />
-            </span>
-          ) : (
-            <SelectValue />
-          )}
+          {quiet && <span className="shrink-0 text-(--ui-text-tertiary)">{caption}</span>}
+          <span className="min-w-0 truncate font-medium" data-slot="compact-select-value">
+            <SelectValue>{selected && (selected.target ?? selected.label)}</SelectValue>
+          </span>
         </SelectTrigger>
         <SelectContent className={compact ? 'max-w-(--radix-select-content-available-width)' : undefined}>
-          {scope.options.map(option => (
-            <SelectItem
-              className={compact ? '[&>span:last-child]:min-w-0 [&>span:last-child]:truncate' : undefined}
-              key={option.key}
-              value={option.value}
-            >
-              {option.label}
-            </SelectItem>
+          {groupedOptions(scope.options).map(group => (
+            <SelectGroup key={group.machine ?? ''}>
+              {group.machine && <SelectLabel>{group.machine}</SelectLabel>}
+              {group.options.map(option => (
+                <SelectItem
+                  className={compact ? '[&>span:last-child]:min-w-0 [&>span:last-child]:truncate' : undefined}
+                  key={option.key}
+                  value={option.value}
+                >
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectGroup>
           ))}
         </SelectContent>
       </Select>

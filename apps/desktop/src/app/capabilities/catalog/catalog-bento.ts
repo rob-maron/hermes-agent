@@ -1,5 +1,5 @@
 import type { CatalogCardVariant } from './catalog-card'
-import type { CatalogEntry } from './catalog-data'
+import { type CatalogEntry, shownUsage } from './catalog-data'
 
 export const BENTO_COLUMNS = 4
 
@@ -16,6 +16,9 @@ export interface BentoTile {
  *  decides which of the shown cards may take a 2x2 showcase slot. */
 const byStars = (a: CatalogEntry, b: CatalogEntry) => (b.stars ?? -1) - (a.stars ?? -1) || a.name.localeCompare(b.name)
 
+/** A team's shelf has no stars: the skills most teammates use lead it, then by name. */
+export const byUse = (a: CatalogEntry, b: CatalogEntry) => (shownUsage(b) ?? -1) - (shownUsage(a) ?? -1) || a.name.localeCompare(b.name)
+
 /** Pack a section into a `columns`-wide grid that always closes: no holes and
  *  no full-width filler.
  *
@@ -31,8 +34,8 @@ const byStars = (a: CatalogEntry, b: CatalogEntry) => (b.stars ?? -1) - (a.stars
  *  leaves the rest to "See all". Showcases sit on alternating edges, so every
  *  row's free run is contiguous and even; filling it wides-first then singles
  *  lands exactly on the edge. */
-export function packBento(items: CatalogEntry[], columns = BENTO_COLUMNS, maxRows = 3, flip = false): BentoTile[] {
-  const ranked = [...items].sort(byStars)
+export function packBento(items: CatalogEntry[], columns = BENTO_COLUMNS, maxRows = 3, flip = false, rank = byStars): BentoTile[] {
+  const ranked = [...items].sort(rank)
 
   if (ranked.length < 2) {
     return ranked.map(entry => ({ entry, variant: 'compact', column: 0, row: 0, w: Math.min(2, columns), h: 1 }))
