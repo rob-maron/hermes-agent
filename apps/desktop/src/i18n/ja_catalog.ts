@@ -1,4 +1,5 @@
 import type { TranslationOverrides } from './define-locale'
+import { jaTeamSkills } from './ja_team_skills'
 
 export const jaCatalog = {
   add: '追加',
@@ -79,6 +80,9 @@ export const jaCatalog = {
     shareTitle: name => `${name} を共有`,
     sharedBy: name => `${name} が共有`,
     sharedByYou: 'あなたが共有',
+    recommended: '推奨',
+    recommendedVersionNewer: (recommended, shown) => `推奨バージョン: V${recommended}。V${shown} の方が新しいです。`,
+    recommendedVersionViewing: (recommended, shown) => `推奨バージョン: V${recommended}。表示中は V${shown} です。`,
     shareVersion: version => `バージョン ${version}`,
     shareFiles: count => `${count} 個のファイル`,
     shareSections: 'セクション',
@@ -102,7 +106,8 @@ export const jaCatalog = {
       unmanaged_local: '管理対象外のローカルコピー', pending: '操作を保留中', unavailable: 'ソースを利用できません',
       unknown: '結果不明', completed: '完了', failed: '操作が拒否されました'
     }
-  }
+  },
+  team: jaTeamSkills
 } satisfies TranslationOverrides['catalog']
 
 export const jaSkillDeepLink = {

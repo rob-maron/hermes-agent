@@ -1,3 +1,4 @@
+import { deTeamSkills } from './de_team_skills'
 import type { TranslationOverrides } from './define-locale'
 
 // Provider-source copy for Capabilities > Skills, wired into de.ts as `catalog`.
@@ -11,6 +12,9 @@ export const deCatalog = {
     shareTitle: name => `${name} teilen`,
     sharedBy: name => `Geteilt von ${name}`,
     sharedByYou: 'Von dir geteilt',
+    recommended: 'Empfohlen',
+    recommendedVersionNewer: (recommended, shown) => `Empfohlene Version: V${recommended}. V${shown} ist neuer.`,
+    recommendedVersionViewing: (recommended, shown) => `Empfohlene Version: V${recommended}. Sie sehen V${shown}.`,
     shareVersion: version => `Version ${version}`,
     shareFiles: count => `${count} ${count === 1 ? 'Datei' : 'Dateien'}`,
     shareSections: 'Abschnitte',
@@ -34,5 +38,6 @@ export const deCatalog = {
       unmanaged_local: 'Nicht verwaltete lokale Kopie', pending: 'Vorgang ausstehend', unavailable: 'Quelle nicht verfügbar',
       unknown: 'Ergebnis unbekannt', completed: 'Abgeschlossen', failed: 'Vorgang abgelehnt'
     }
-  }
+  },
+  team: deTeamSkills
 } satisfies TranslationOverrides['catalog']

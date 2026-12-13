@@ -12,6 +12,9 @@ class SkillCatalogProvider:
     name = ""
     label = ""
     implementation_revision = ""
+    # What the provider implements beyond the base contract. "lifecycle": it implements ``manage``,
+    # accepts ``include_inactive`` on ``search`` and fills the entries' status fields.
+    features: tuple = ()
 
     def availability(self, request: dict) -> dict:
         return {"ok": True, "data": {"state": "ready", "message": ""}}
@@ -24,6 +27,7 @@ class SkillCatalogProvider:
     check = search
     review = search
     confirm = search
+    manage = search
 
     @staticmethod
     def _unsupported() -> dict:

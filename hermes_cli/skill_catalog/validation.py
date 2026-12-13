@@ -162,6 +162,12 @@ _actions = _list(_enum("install|update|uninstall"), 3, unique=True)
 _managed = _enum("not_installed|installed|removed|unmanaged_local|pending|unavailable")
 _verdict = _enum("safe|caution|dangerous|unknown")
 _availability = _enum("ready|hidden|sign_in_required|unavailable")
+# The lifecycle additions (a provider with the "lifecycle" feature): what a viewer may do to a shared
+# skill, and why a skill is not live. Times are integer milliseconds since the epoch.
+_manage_action = _enum("unpublish|takedown|restore|publish")
+_reason = lambda value: _text(value, 1024, 1, descriptive=True)
+_person = lambda value: _text(value, 256, 1)
+_time_ms = _nullable(_integer)
 
 
 def _request_id(value):
@@ -173,16 +179,19 @@ def _request_id(value):
 
 _REQUESTS = {
     "availability": {},
+    # ``include_inactive``: also return the skills that are not live and that this viewer may see.
     "search": dict(query=lambda v: _text(v, 256, descriptive=True),
-                   limit=lambda v: _integer(v, 1, 100), cursor=_nullable(_token)),
+                   limit=lambda v: _integer(v, 1, 100), cursor=_nullable(_token), include_inactive=_boolean),
     "inspect": dict(id=_request_id, version=_nullable(_version)),
     "installed": dict(limit=lambda v: _integer(v, 1, 100), cursor=_nullable(_token)),
     "check": dict(ids=_list(_request_id, 100), cursor=_nullable(_token)),
     "review": dict(action=_action, id=_request_id, version=_nullable(_version)),
     "confirm": dict(action=_action, id=_request_id, review_token=_token,
                     acknowledgements=_list(_item_id, 1000, unique=True)),
+    # ``publish`` carries no reason (the provider records its own); every other action requires one.
+    "manage": dict(id=_request_id, action=_manage_action, reason=_nullable(_reason)),
 }
-_DEFAULTS = dict(query="", limit=20, version=None, cursor=None)
+_DEFAULTS = dict(query="", limit=20, version=None, cursor=None, include_inactive=False, reason=None)
 
 
 def validate_request(method, payload) -> dict:
@@ -195,6 +204,11 @@ def validate_request(method, payload) -> dict:
                          defaults={key: value for key, value in _DEFAULTS.items() if key in fields})
         if method == "review" and result["action"] in ("uninstall", "share"):
             _require(result["version"] is None)
+        if method == "manage":
+            reason = result["reason"]
+            _require((reason is None) == (result["action"] == "publish"))
+            # The source refuses a blank reason, and counts its limit in UTF-8 bytes.
+            _require(reason is None or (reason.strip() and len(reason.encode("utf-8")) <= 1024))
         return result
     except (ValueError, UnicodeError, RecursionError, OverflowError):
         raise CatalogError("invalid_request", "Invalid catalog request.") from None
@@ -207,15 +221,29 @@ def _entry(value, owner):
         author=_nullable(lambda x: _text(x, 256, 1)), managed_state=_managed,
         scan_verdict=_verdict, actions=_actions))
     # Optional ranking metadata: `category` groups rows; `usage` is how many of the source's users
-    # use the item (the source picks the window), null when it reports none.
+    # use the item (the source picks the window), null when it reports none; `recommended_version`
+    # is the version the source recommends (a team's Recommended pick), null when it recommends none.
     data = _object(value, dict(id=_item_id, name=lambda v: _text(v, 256, 1),
         description=_description, source=lambda v: _pattern(v, _SOURCE), identifier=_reference,
         trust_level=lambda v: _text(v, 256, 1), repo=_null, path=_null,
         tags=_list(lambda v: _text(v, 64, 1), 32), provider=provider,
-        category=_nullable(lambda v: _text(v, 64, 1)), usage=_nullable(_integer)),
-        defaults=dict(category=None, usage=None))
+        category=_nullable(lambda v: _text(v, 64, 1)), usage=_nullable(_integer),
+        recommended_version=_nullable(_version),
+        # Lifecycle metadata, all optional. `usage_unit` says what `usage` counts; `status` and the
+        # `status_*` fields say whether the skill is live and who made it not live; `mine`: the viewer
+        # shared it; `manage`: what the viewer may do to it now; `requirements`: short display lines.
+        usage_unit=_nullable(_enum("members|installs")), status=_enum("active|unpublished|taken_down"),
+        status_by=_nullable(_enum("author|admin")), status_reason=_nullable(_reason),
+        status_changed_at_ms=_time_ms, mine=_boolean, manage=_list(_manage_action, 4, unique=True),
+        published_at_ms=_time_ms, requirements=_list(lambda v: _text(v, 64, 1), 8)),
+        defaults=dict(category=None, usage=None, recommended_version=None, usage_unit=None, status="active",
+                      status_by=None, status_reason=None, status_changed_at_ms=None, mine=False, manage=[],
+                      published_at_ms=None, requirements=[]))
     _require(data["identifier"].split(":", 1)[1] == data["id"])
     data["trust_level"] = "community"
+    # A skill that is not live offers no install: enforced here, whatever the provider listed.
+    if data["status"] != "active":
+        data["provider"]["actions"] = [action for action in data["provider"]["actions"] if action != "install"]
     if owner is not None:
         data.update(source=owner.source_id, identifier=owner.source_id + ":" + data["id"])
         data["provider"].update(id=owner.descriptor.name, plugin_id=owner.plugin_key,
@@ -313,16 +341,46 @@ def _page(value, check):
     return _object(value, dict(items=_list(check, 100), next_cursor=_nullable(_token)))
 
 
+def _security_check(value):
+    return _object(value, dict(id=lambda v: _text(v, 192, 1), label=lambda v: _text(v, 128, 1),
+                               status=_enum("passed|failed|unknown"), detail=_nullable(_reason)))
+
+
+def _version_row(value):
+    return _object(value, dict(version=_version, published_at_ms=_time_ms, summary=_nullable(_reason),
+                               author=_nullable(_person)))
+
+
+def _activity(value):
+    return _object(value, dict(kind=_enum("published|unpublished|taken_down|restored"), at_ms=_time_ms,
+                               actor=_nullable(_person), actor_role=_nullable(_enum("author|admin")),
+                               reason=_nullable(_reason)))
+
+
+def _inspection(value, owner):
+    # The detail's lifecycle additions are optional: the content hash, the scan's named checks, the
+    # version history and the lifecycle events this viewer may see (the last two newest first).
+    return _object(value, dict(entry=lambda x: _entry(x, owner), skill_md=_description_md,
+        files=_list(_file, 2000), preview_complete=_boolean,
+        content_hash=_nullable(lambda v: _text(v, 128, 1)), security_checks=_list(_security_check, 32),
+        versions=_list(_version_row, 200), activity=_list(_activity, 50)),
+        defaults=dict(content_hash=None, security_checks=[], versions=[], activity=[]))
+
+
 _RESULTS = {
     # ``shares``: the source accepts the profile's own skills (the share action); absent is no.
-    "availability": lambda v, e: _object(v, dict(state=_availability, message=_message, shares=_boolean),
-                                         defaults=dict(shares=False)),
+    # ``organization``: the organization's display name; ``role``: the viewer's role in it (an admin
+    # may take down and restore any skill, and sees the skills that are not live).
+    "availability": lambda v, e: _object(v, dict(state=_availability, message=_message, shares=_boolean,
+                                                 organization=_nullable(lambda x: _text(x, 80, 1)),
+                                                 role=_enum("member|admin")),
+                                         defaults=dict(shares=False, organization=None, role="member")),
     "search": lambda v, e: _page(v, lambda item: _entry(item, e)),
-    "inspect": lambda v, e: _object(v, dict(entry=lambda x: _entry(x, e), skill_md=_description_md,
-                                            files=_list(_file, 2000), preview_complete=_boolean)),
+    "inspect": lambda v, e: _inspection(v, e),
     "installed": lambda v, e: _page(v, lambda item: _installation(item, e)),
     "check": lambda v, e: _page(v, lambda item: _update(item, e)),
     "review": _review, "confirm": _operation,
+    "manage": lambda v, e: _object(v, dict(entry=lambda x: _entry(x, e))),
 }
 
 

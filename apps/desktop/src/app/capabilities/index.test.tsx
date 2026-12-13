@@ -188,7 +188,7 @@ afterEach(() => {
 // all 11 tests (2× in a row on PR #93612, plus a main run the same hour).
 // Give this file headroom; the tests are not slow individually.
 describe('CapabilitiesView tabs', { timeout: 60_000 }, () => {
-  async function tabsAt(path: string, View: ComponentType = CapabilitiesPage) {
+  async function tabsAt(path: string, View: ComponentType) {
     await act(async () => {
       render(
         <QueryClientProvider client={queryClient}>
@@ -207,12 +207,36 @@ describe('CapabilitiesView tabs', { timeout: 60_000 }, () => {
     }
   }
 
-  it('gives the redesign two destinations: Hermes Market opens Plugins · Skills', async () => {
-    expect(await tabsAt('/capabilities')).toEqual({
-      order: ['Plugins', 'Skills'],
-      selected: 'Plugins'
+  /** Hermes Market has no tab row: its header carries the All | Plugins | Skills switch, and its
+   *  Skills directory draws a header of its own (a trail back to the market over its own title). */
+  async function marketAt(path: string) {
+    await act(async () => {
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={[path]}>
+            <CapabilitiesPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      )
     })
-    expect(screen.getByRole('heading', { name: 'Hermes Market' })).toBeTruthy()
+
+    const heading = (await screen.findByRole('heading', { level: 1 })).textContent
+    const scopes = screen.queryByRole('group', { name: TRANSLATIONS.en.catalog.team.market.scopesLabel })
+    const options = scopes ? within(scopes).getAllByRole('button') : []
+
+    return {
+      heading,
+      order: options.map(option => option.textContent),
+      selected: options.find(option => option.getAttribute('aria-pressed') === 'true')?.textContent,
+      tabs: screen.queryAllByRole('tab').length
+    }
+  }
+
+  const overview = { heading: 'Hermes Market', order: ['All', 'Plugins', 'Skills'], selected: 'All', tabs: 0 }
+
+  it('gives the redesign two destinations: Hermes Market opens on All, Plugins and Skills a switch away', async () => {
+    expect(await marketAt('/capabilities')).toEqual(overview)
+    expect(window.document.querySelector('[data-market="all"]')).not.toBeNull()
   })
 
   it('gives Apps · Messaging to Connections, in that order (HADESK-236)', async () => {
@@ -224,21 +248,26 @@ describe('CapabilitiesView tabs', { timeout: 60_000 }, () => {
     expect((await tabsAt('/connections?tab=messaging', ConnectionsView)).selected).toBe('Messaging')
   })
 
-  it('still lands on the tab a link names', async () => {
-    expect((await tabsAt('/capabilities?tab=skills')).selected).toBe('Skills')
+  // With no team source the Skills directory is the public catalog, under its own name.
+  const skillsDirectory = { heading: 'Community Skills', order: [], selected: undefined, tabs: 0 }
+
+  it('still lands on the view a link names', async () => {
+    expect(await marketAt('/capabilities?tab=plugins')).toEqual({ ...overview, selected: 'Plugins' })
     cleanup()
-    expect((await tabsAt('/capabilities?tab=plugins')).selected).toBe('Plugins')
+    expect(await marketAt('/capabilities?tab=skills')).toEqual(skillsDirectory)
+
+    const trail = screen.getByRole('navigation', { name: 'Hermes Market' })
+
+    fireEvent.click(within(trail).getByRole('button', { name: 'Hermes Market' }))
+    await waitFor(() => expect(window.document.querySelector('[data-market="all"]')).not.toBeNull())
   })
 
   it('resolves a legacy Hub link to Skills, not to the new default', async () => {
-    expect((await tabsAt('/capabilities?tab=hub')).selected).toBe('Skills')
+    expect(await marketAt('/capabilities?tab=hub')).toEqual(skillsDirectory)
   })
 
-  it('has no Tools tab in the redesign, and an old link to it lands on the first tab', async () => {
-    expect(await tabsAt('/capabilities?tab=toolsets')).toEqual({
-      order: ['Plugins', 'Skills'],
-      selected: 'Plugins'
-    })
+  it('has no Tools view in the redesign, and an old link to it lands on the overview', async () => {
+    expect(await marketAt('/capabilities?tab=toolsets')).toEqual(overview)
   })
 
   it.each([true, false])('opens on the agent a link names (redesign %s)', async redesign => {
@@ -1194,17 +1223,15 @@ describe('CapabilitiesView plugins and tab counts', { timeout: 60_000 }, () => {
   })
 })
 
-// HADESK-336: Hermes Market keeps the tab row page-level (tabs + view toggle) and gives each tab
-// its own tools row directly below it.
-describe('Hermes Market two-row header (HADESK-336)', { timeout: 60_000 }, () => {
+// Hermes Market has no tab row: its header carries the search and the All | Plugins | Skills switch,
+// so each catalog view places HADESK-336's tools row itself, as one bar under the page header.
+describe('Hermes Market header and tools bar', { timeout: 60_000 }, () => {
   const slot = (name: string) => document.querySelector<HTMLElement>(`[data-slot="${name}"]`)
+  const toolsBar = () => window.document.querySelector<HTMLElement>('[data-tools-bar]')
+  const pageHeader = () => window.document.querySelector<HTMLElement>('header.portal-page-header')
+  const market = TRANSLATIONS.en.catalog.team.market
 
-  beforeEach(() => {
-    // PageTabs scrolls the selected tab into view; jsdom has no layout.
-    Element.prototype.scrollIntoView = vi.fn()
-  })
-
-  async function renderCapabilities(path = '/capabilities') {
+  async function renderCapabilities(path = '/capabilities?tab=plugins') {
     let result!: ReturnType<typeof render>
     await act(async () => {
       result = render(
@@ -1216,16 +1243,10 @@ describe('Hermes Market two-row header (HADESK-336)', { timeout: 60_000 }, () =>
       )
     })
 
-    await screen.findAllByRole('tab')
-    await waitFor(() => expect(slot('page-sticky-row-secondary')).not.toBeNull())
+    await waitFor(() => expect(toolsBar()).not.toBeNull())
 
     return result
   }
-
-  const tabLabels = (row: HTMLElement) =>
-    within(row)
-      .getAllByRole('tab')
-      .map(tab => tab.textContent?.replace(/,\s*\d+$/, '').replace(/\d+$/, ''))
 
   const library = ['alpha-plugin', 'beta-plugin'].map(name => ({
     name,
@@ -1238,85 +1259,112 @@ describe('Hermes Market two-row header (HADESK-336)', { timeout: 60_000 }, () =>
     repo: `https://github.com/example/${name}`
   }))
 
-  it('keeps the tab row to tabs and puts the tab tools on the row below', async () => {
+  it('keeps the header to the search and the switch, and puts the view\'s tools in the bar below', async () => {
     queryClient.setQueryData(['public-catalog', 'plugins'], parseCatalog('plugins', library))
     await renderCapabilities()
 
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Search plugins' })).toBeTruthy())
+    const header = pageHeader()!
+    const bar = toolsBar()!
 
-    const tabRow = slot('page-sticky-row')!
-    const toolsRow = slot('page-sticky-row-secondary')!
+    await waitFor(() => expect(within(bar).getByRole('button', { name: 'Filters' })).toBeTruthy())
 
-    expect(tabLabels(tabRow)).toEqual(['Plugins', 'Skills'])
-    // The redesigned catalog has no list view: row 1 is tabs only, its trailing slot stays empty.
-    expect(within(tabRow).queryByRole('button', { name: 'List view' })).toBeNull()
-    expect(within(tabRow).queryByRole('button', { name: 'Card view' })).toBeNull()
-    expect(tabRow.querySelector('.portal-page-sticky-controls')?.textContent).toBe('')
-    expect(within(tabRow).queryByRole('textbox')).toBeNull()
-    expect(within(tabRow).queryByRole('button', { name: 'Filters' })).toBeNull()
-    expect(within(tabRow).queryByRole('button', { name: 'Sort by' })).toBeNull()
+    expect(screen.queryAllByRole('tab')).toEqual([])
+    expect(
+      within(within(header).getByRole('group', { name: market.scopesLabel }))
+        .getAllByRole('button')
+        .map(option => option.textContent)
+    ).toEqual(['All', 'Plugins', 'Skills'])
+    expect(within(header).queryByRole('button', { name: 'Filters' })).toBeNull()
+    expect(within(header).queryByRole('button', { name: 'Sort by' })).toBeNull()
+    expect(header.contains(bar)).toBe(false)
+    expect(header.compareDocumentPosition(bar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
-    expect(within(toolsRow).getByRole('textbox', { name: 'Search plugins' })).toBeTruthy()
-    expect(within(toolsRow).getByRole('button', { name: 'Filters' })).toBeTruthy()
-    expect(within(toolsRow).getByRole('button', { name: 'Install from Git' })).toBeTruthy()
-    expect(within(toolsRow).getByRole('button', { name: 'Show more' })).toBeTruthy()
-    // Plugins sorts too, beside Filters; the `···` menu is the row's last control, after the scope.
-    const sort = within(toolsRow).getByRole('button', { name: 'Sort by' })
-    expect(within(toolsRow).getByRole('button', { name: 'Filters' }).parentElement?.nextElementSibling?.contains(sort)).toBe(
+    // The header's search owns the query, opening in place from its button: the bar draws no field.
+    expect(within(bar).queryByRole('textbox')).toBeNull()
+    fireEvent.click(within(header).getByRole('button', { name: market.openSearch }))
+    expect(within(header).getByRole('textbox', { name: market.search })).toBeTruthy()
+
+    // The redesigned catalog has no list view.
+    expect(within(bar).queryByRole('button', { name: 'List view' })).toBeNull()
+    expect(within(bar).queryByRole('button', { name: 'Card view' })).toBeNull()
+
+    expect(within(bar).getByRole('button', { name: 'Install from Git' })).toBeTruthy()
+    // Plugins sorts too, beside Filters; the `···` menu is the bar's last control, after the scope.
+    const sort = within(bar).getByRole('button', { name: 'Sort by' })
+    expect(within(bar).getByRole('button', { name: 'Filters' }).parentElement?.nextElementSibling?.contains(sort)).toBe(
       true
     )
-    const trailing = toolsRow.querySelector<HTMLElement>('[data-slot="page-sticky-row-secondary-trailing"]')!
-    expect(trailing.contains(within(toolsRow).getByRole('button', { name: 'Show more' }))).toBe(true)
-    expect(toolsRow.querySelector('.portal-page-sticky-controls-secondary')?.lastElementChild).toBe(trailing)
+    const trailing = slot('page-sticky-row-secondary-trailing')!
+    expect(trailing.contains(within(bar).getByRole('button', { name: 'Show more' }))).toBe(true)
+    expect(bar.querySelector('.portal-page-sticky-controls')?.lastElementChild).toBe(trailing)
   })
 
-  it('changes only the tools row when the tab changes, leaving the tab row alone', async () => {
+  it('narrows the view as the header search is typed, and Escape closes and clears it', async () => {
+    queryClient.setQueryData(['public-catalog', 'plugins'], parseCatalog('plugins', library))
     await renderCapabilities()
-    const tabRow = slot('page-sticky-row')!
-    const toolsRow = slot('page-sticky-row-secondary')!
 
-    expect($catalogCardView.get()).toBe(true)
-    expect(within(toolsRow).getByRole('textbox', { name: 'Search plugins' })).toBeTruthy()
+    const header = pageHeader()!
+    // A plugin can stand on more than one shelf (this week's pick, then its tier).
+    const cards = (name: string) => screen.queryAllByRole('button', { name })
 
-    fireEvent.click(within(tabRow).getByRole('tab', { name: /^Skills/ }))
-    // Skills opens on the agent's own list; the Marketplace view carries the catalog's tools.
-    fireEvent.click(await screen.findByRole('button', { name: 'Marketplace' }))
+    await waitFor(() => expect(cards('beta-plugin').length).toBeGreaterThan(0))
+    fireEvent.click(within(header).getByRole('button', { name: market.openSearch }))
 
-    await waitFor(() => expect(within(toolsRow).getByRole('textbox', { name: 'Search skills' })).toBeTruthy())
+    const search = within(header).getByRole('textbox', { name: market.search })
 
-    expect(slot('page-sticky-bar')).toBe(tabRow.parentElement)
-    expect(slot('page-sticky-row')).toBe(tabRow)
-    expect(slot('page-sticky-row-secondary')).toBe(toolsRow)
-    expect(tabLabels(tabRow)).toEqual(['Plugins', 'Skills'])
-    expect(within(tabRow).queryByRole('button', { name: 'List view' })).toBeNull()
-    expect($catalogCardView.get()).toBe(true)
-    // Skills swaps in its own tools: Search, Filters, Sort — and no Plugins-only actions.
-    expect(within(toolsRow).getByRole('button', { name: 'Filters' })).toBeTruthy()
-    expect(within(toolsRow).getByRole('button', { name: 'Sort by' })).toBeTruthy()
-    expect(within(toolsRow).queryByRole('button', { name: 'Install from Git' })).toBeNull()
+    fireEvent.change(search, { target: { value: 'alpha' } })
+    await waitFor(() => expect(cards('beta-plugin')).toEqual([]))
+    expect(cards('alpha-plugin').length).toBeGreaterThan(0)
+
+    fireEvent.keyDown(search, { key: 'Escape' })
+    await waitFor(() => expect(cards('beta-plugin').length).toBeGreaterThan(0))
+    expect(within(header).queryByRole('textbox')).toBeNull()
+    expect(within(header).getByRole('button', { name: market.openSearch })).toBeTruthy()
   })
 
-  it('keeps both rows in place and stays in card view when a saved list layout exists', async () => {
+  it('swaps the tools with the view: Skills has its own header, and its bar the catalog\'s own search', async () => {
+    await renderCapabilities()
+
+    expect($catalogCardView.get()).toBe(true)
+    expect(within(toolsBar()!).getByRole('button', { name: 'Install from Git' })).toBeTruthy()
+
+    fireEvent.click(within(pageHeader()!).getByRole('button', { name: 'Skills' }))
+
+    // With no team source the Skills directory is the public catalog: Search, Filters and Sort in
+    // its bar, none of the Plugins-only actions, and a trail back in place of the market's switch.
+    const search = await screen.findByRole('textbox', { name: 'Search skills' })
+    const bar = toolsBar()!
+
+    expect(bar.contains(search)).toBe(true)
+    expect(within(bar).getByRole('button', { name: 'Filters' })).toBeTruthy()
+    expect(within(bar).getByRole('button', { name: 'Sort by' })).toBeTruthy()
+    expect(within(bar).queryByRole('button', { name: 'Install from Git' })).toBeNull()
+    expect(screen.queryByRole('group', { name: market.scopesLabel })).toBeNull()
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(market.community)
+    expect(screen.getByRole('navigation', { name: 'Hermes Market' })).toBeTruthy()
+    expect($catalogCardView.get()).toBe(true)
+  })
+
+  it('stays in card view when a saved list layout exists, and opens a detail over the overview', async () => {
     $catalogCardView.set(false)
     queryClient.setQueryData(['public-catalog', 'plugins'], parseCatalog('plugins', library))
     const { container } = await renderCapabilities()
-    const bar = slot('page-sticky-bar')!
-    const tabRow = slot('page-sticky-row')!
-    const toolsRow = slot('page-sticky-row-secondary')!
 
-    expect(within(tabRow).queryByRole('button', { name: /view$/ })).toBeNull()
+    expect(within(toolsBar()!).queryByRole('button', { name: /view$/ })).toBeNull()
     expect(container.querySelector('[data-catalog-list="plugins"]')).toBeNull()
     expect(screen.getAllByRole('article').length).toBeGreaterThan(0)
     // The classic shell's saved choice is untouched so rolling back keeps its list view.
     expect($catalogCardView.get()).toBe(false)
 
-    expect(slot('page-sticky-bar')).toBe(bar)
-    expect(slot('page-sticky-row')).toBe(tabRow)
-    expect(slot('page-sticky-row-secondary')).toBe(toolsRow)
-    expect(tabRow.contains(toolsRow)).toBe(false)
-    expect(bar.contains(tabRow)).toBe(true)
-    expect(bar.contains(toolsRow)).toBe(true)
-    expect(toolsRow.compareDocumentPosition(tabRow) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
+    // The overview draws the official plugins itself, as cards under their display names: one opens
+    // its detail as a dialog, never inline.
+    fireEvent.click(within(pageHeader()!).getByRole('button', { name: 'All' }))
+    await waitFor(() => expect(window.document.querySelector('[data-market="all"]')).not.toBeNull())
+    expect(toolsBar()).toBeNull()
+
+    fireEvent.click((await screen.findAllByRole('button', { name: /^(Alpha|Beta) Plugin$/ }))[0])
+    expect(await screen.findByRole('dialog')).toBeTruthy()
+    expect(container.querySelector('[data-catalog-list="plugins"]')).toBeNull()
   })
 
   it('stands Sort beside Filters on Skills, never inside the Filters popover', async () => {
@@ -1337,10 +1385,10 @@ describe('Hermes Market two-row header (HADESK-336)', { timeout: 60_000 }, () =>
       )
     )
     await renderCapabilities('/capabilities?tab=skills&view=discover')
-    const toolsRow = slot('page-sticky-row-secondary')!
-    const sort = await within(toolsRow).findByRole('button', { name: 'Sort by' })
+    const bar = toolsBar()!
+    const sort = await within(bar).findByRole('button', { name: 'Sort by' })
 
-    fireEvent.click(within(toolsRow).getByRole('button', { name: 'Filters' }))
+    fireEvent.click(within(bar).getByRole('button', { name: 'Filters' }))
 
     const panel = await waitFor(() => {
       const filters = document.querySelector<HTMLElement>('[data-catalog-expanded-filters]')
@@ -1359,19 +1407,47 @@ describe('Hermes Market two-row header (HADESK-336)', { timeout: 60_000 }, () =>
     expect(within(panel).getByText('Tags')).toBeTruthy()
   })
 
-  it('links to Agent settings from the page description, not from either row', async () => {
+  it('links to Agent settings from the Plugins description, not from the bar; the overview has no link', async () => {
     await renderCapabilities('/capabilities?tab=plugins&agentProfile=ops')
 
     const link = await screen.findByRole('link', { name: TRANSLATIONS.en.skills.openAgentSettings })
+    const description = link.closest('.portal-page-header-description')
 
-    expect(link.closest('.portal-page-header-description')).not.toBeNull()
+    expect(description?.textContent?.startsWith(market.subtitle)).toBe(true)
     expect(link.getAttribute('href')).toContain('agentProfile=ops')
-    expect(slot('page-sticky-row')!.contains(link)).toBe(false)
-    expect(slot('page-sticky-row-secondary')!.contains(link)).toBe(false)
+    expect(toolsBar()!.contains(link)).toBe(false)
     expect(screen.queryByRole('button', { name: TRANSLATIONS.en.skills.openAgentSettings })).toBeNull()
+
+    // The overview's description is the market's own line alone.
+    fireEvent.click(within(pageHeader()!).getByRole('button', { name: 'All' }))
+    await waitFor(() => expect(window.document.querySelector('[data-market="all"]')).not.toBeNull())
+    expect(screen.queryByRole('link', { name: TRANSLATIONS.en.skills.openAgentSettings })).toBeNull()
+    expect(window.document.querySelector('.portal-page-header-description')?.textContent).toBe(market.subtitle)
   })
 
-  it('mounts the second row for Plugins and Skills only, keeping Connections at one row', async () => {
+  it('gives Plugins and Skills a tools bar and the overview none, keeping Connections at one row', async () => {
+    for (const path of ['/capabilities?tab=plugins', '/capabilities?tab=skills']) {
+      await renderCapabilities(path)
+
+      // One bar of the view's own, never a second row under a tab row.
+      expect(window.document.querySelector('[data-secondary]')).toBeNull()
+      expect(slot('page-sticky-row-secondary')).toBeNull()
+      cleanup()
+    }
+
+    await act(async () => {
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/capabilities']}>
+            <CapabilitiesPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      )
+    })
+    await screen.findByRole('heading', { level: 1, name: 'Hermes Market' })
+    expect(toolsBar()).toBeNull()
+    cleanup()
+
     const renderTab = async (path: string, View: ComponentType) => {
       await act(async () => {
         render(
@@ -1383,14 +1459,6 @@ describe('Hermes Market two-row header (HADESK-336)', { timeout: 60_000 }, () =>
         )
       })
       await screen.findAllByRole('tab')
-    }
-
-    for (const path of ['/capabilities?tab=plugins', '/capabilities?tab=skills']) {
-      await renderTab(path, CapabilitiesPage)
-
-      expect(document.querySelector('[data-secondary]')).not.toBeNull()
-      expect(slot('page-sticky-row-secondary')).not.toBeNull()
-      cleanup()
     }
 
     for (const path of ['/connections?tab=connectors', '/connections?tab=messaging']) {

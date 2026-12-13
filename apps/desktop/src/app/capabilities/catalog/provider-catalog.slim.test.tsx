@@ -27,3 +27,25 @@ it('keeps parsed provider entries identical across remounts over the same cached
   expect(mount().result.current.entries).toBe(first)
   expect(window.hermesDesktop.api).toHaveBeenCalledTimes(1)
 })
+
+it('asks a source for its skills that are not live only when it has the lifecycle feature and the page lists them', async () => {
+  const api = vi.fn().mockResolvedValue(search)
+  window.hermesDesktop = { api } as unknown as typeof window.hermesDesktop
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: queryClient }, children)
+  const lifecycle = sources.map(source => ({ ...source, features: ['lifecycle'] }))
+  const asked = () => api.mock.calls.map(([request]) => new URLSearchParams(String(request.path).split('?')[1]).has('include_inactive'))
+
+  const load = async (listed: typeof sources, includeInactive: boolean) => {
+    api.mockClear()
+    queryClient.clear()
+    const hook = renderHook(() => useProviderCatalog(listed as never, profile, '', includeInactive), { wrapper })
+    await waitFor(() => expect(hook.result.current.entries).toHaveLength(search.results.length))
+    hook.unmount()
+
+    return asked()
+  }
+
+  expect(await load(lifecycle, true)).toEqual([true])
+  expect(await load(lifecycle, false)).toEqual([false])
+  expect(await load(sources, true)).toEqual([false])
+})

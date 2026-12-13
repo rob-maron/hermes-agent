@@ -162,6 +162,14 @@ const discoveryShelves = memoArgs(
   }
 )
 
+/** This week's featured picks and the official tier, as the discovery page shelves them: Hermes
+ *  Market's overview draws the same two shelves in brief. */
+export function pluginHighlights(entries: CatalogEntry[]) {
+  const { featured, tiers } = discoveryShelves(entries, 'plugins', false, false, currentWeek(), undefined)
+
+  return { featured, official: tiers.find(({ tier }) => tier === 'official')?.items ?? [] }
+}
+
 export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, card, onCategory, onSource, sources, sourceMore, actions, narrowed, byCategory }: {
   entries: CatalogEntry[]
   kind: CatalogKind

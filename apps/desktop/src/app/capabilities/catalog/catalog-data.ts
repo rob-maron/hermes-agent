@@ -6,6 +6,7 @@ import { queryClient } from '@/lib/query-client'
 import type { CatalogManagedInstallation, CatalogProvider } from '@/types/skill-catalog'
 
 import { curatedFeaturedRank, curationOwnsArtwork, officialCatalogArtwork } from './catalog-curation'
+import { type CatalogLifecycle, catalogLifecycle } from './catalog-lifecycle'
 
 export type CatalogKind = 'skills' | 'plugins'
 
@@ -18,6 +19,12 @@ export interface CatalogEntry {
   categoryLabel: string
   source: string
   provider?: CatalogProvider
+  /** A plugin-served row's lifecycle facts (live or not, who may manage it, what its usage counts). */
+  lifecycle?: CatalogLifecycle
+  /** On an installed plugin-served entry: how its source lists the skill. The entry itself stays
+   *  this profile's copy (its own name and folder); the team's surfaces show the source's words,
+   *  and file it under the source's category (`uncategorized` when the source gives none). */
+  listing?: { name: string; description: string; author: string | null; category: string }
   management?: CatalogManagedInstallation
   author: string
   identifier: string
@@ -48,6 +55,9 @@ export interface CatalogEntry {
   /** How many of the serving source's users use it, as a plugin-served row reports (skills only).
    *  Catalog cards and "Most used" rank by it; `usage` stays this profile's own count. */
   sourceUsage?: number
+  /** The version the serving source recommends, as a plugin-served row reports (skills only):
+   *  a team's Recommended pick. */
+  recommendedVersion?: string
   /** Installed entry with a newer upstream version. */
   updateAvailable?: boolean
   updatedAt?: string
@@ -175,6 +185,8 @@ function catalogSignals(kind: CatalogKind, row: any) {
     stars: typeof row.stars === 'number' && Number.isFinite(row.stars) ? row.stars : null,
     // A plugin-served row may say how many of its source's users use it.
     ...(typeof row.usage === 'number' && Number.isFinite(row.usage) && row.usage >= 0 ? { sourceUsage: row.usage } : {}),
+    // ...and which version it recommends.
+    ...(text(row.recommended_version) ? { recommendedVersion: text(row.recommended_version) } : {}),
     featured: typeof row.featured === 'number' && row.featured > 0 ? row.featured : curatedFeaturedRank(kind, row)
   }
 }
@@ -200,7 +212,7 @@ function catalogEntry(kind: CatalogKind, row: any): CatalogEntry {
   const description = text(row.description)
 
   return {
-    ...(row.provider ? { provider: row.provider as CatalogProvider } : {}),
+    ...(row.provider ? { provider: row.provider as CatalogProvider, lifecycle: catalogLifecycle(row) } : {}),
     id: row.provider ? identifier : `${source}:${identifier}`,
     name,
     description,

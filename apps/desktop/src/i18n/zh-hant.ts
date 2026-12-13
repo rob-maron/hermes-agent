@@ -15,6 +15,7 @@ import { zhHantDiagnostics } from './zh-hant_diagnostics'
 import { zhHantFirstRun } from './zh-hant_first_run'
 import { zhHantInbox } from './zh-hant_inbox'
 import { zhHantSettings } from './zh-hant_settings'
+import { zhHantTeamSkills } from './zh-hant_team_skills'
 
 export const zhHantOverrides = {
   githubPrLink: {
@@ -54,6 +55,7 @@ export const zhHantOverrides = {
   },
 
   catalog: {
+    team: zhHantTeamSkills,
     searchCategories: '搜尋分類',
     noCategoryMatches: (query: string) => `沒有符合「${query}」的分類。`,
     clearSearch: '清除搜尋',
@@ -129,6 +131,9 @@ export const zhHantOverrides = {
       shareTitle: name => `分享 ${name}`,
       sharedBy: name => `由 ${name} 分享`,
       sharedByYou: '由你分享',
+      recommended: '推薦',
+      recommendedVersionNewer: (recommended, shown) => `推薦版本：V${recommended}。V${shown} 較新。`,
+      recommendedVersionViewing: (recommended, shown) => `推薦版本：V${recommended}。你正在檢視 V${shown}。`,
       shareVersion: version => `版本 ${version}`,
       shareFiles: count => `${count} 個檔案`,
       shareSections: '章節',

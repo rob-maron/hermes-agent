@@ -20,6 +20,8 @@ import { CatalogSwitch } from '../catalog/catalog-switch'
 import { SkillCatalog } from '../catalog/skill-catalog'
 import { useSkillsLayout } from '../catalog/skills-view'
 import { UpdateSkillsButton } from '../catalog/update-skills-button'
+import type { SkillsMarket } from '../market/market-navigation'
+import { MarketSkills } from '../market/market-skills'
 
 import { SkillDetail } from './skill-detail'
 import { skillsQueryKey, usageOf } from './skills-data'
@@ -40,6 +42,9 @@ interface SkillsTabProps {
   onDrilldownChange?: (active: boolean) => void
   /** The agent installs land on, named when the page could pick another. */
   installTarget?: string
+  /** Hermes Market (redesign) frames the catalog itself: its overview's Skills sections, or the
+   *  Skills directory with the team's skills. */
+  market?: SkillsMarket
 }
 
 /** One management controller for the unified catalog, remounted on scope changes
@@ -60,6 +65,7 @@ function ScopedSkillsTab({
   agentLayout = false,
   drilldownActive,
   installTarget,
+  market,
   onDrilldownChange
 }: SkillsTabProps) {
   const { t } = useI18n()
@@ -68,10 +74,11 @@ function ScopedSkillsTab({
   const redesign = usePortalShell()
   // The redesigned Capabilities page opens Skills on the agent's own list, with Discover and any
   // plugin-served source a switch away; an agent's settings keep their own layout.
-  const layout = useSkillsLayout(redesign, agentLayout)
+  const layout = useSkillsLayout(redesign, agentLayout, Boolean(market))
   // Where the page switches views, on/off belongs to the agent's own list: a catalog row says it is
-  // added, and one skill never carries a switch in more than one view.
-  const switches = agentControls && (layout.view === undefined || layout.view === 'yours')
+  // added, and one skill never carries a switch in more than one view. Hermes Market has no such
+  // list: an agent's skills are switched in its settings.
+  const switches = agentControls && !market && (layout.view === undefined || layout.view === 'yours')
   const mounted = useRef(true)
   const mutationBusy = useRef(false)
   const editorRequest = useRef(0)
@@ -344,6 +351,11 @@ function ScopedSkillsTab({
         }
         agentLayout={layout.agentLayout}
         drilldownActive={drilldownActive}
+        frame={
+          market
+            ? parts => <MarketSkills drilldown={Boolean(drilldownActive)} market={market} parts={parts} />
+            : undefined
+        }
         installedOnly={layout.installedOnly}
         installedPending={installedPending || Boolean(installedError)}
         installTarget={installTarget}

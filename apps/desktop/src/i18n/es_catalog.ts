@@ -1,4 +1,5 @@
 import type { TranslationOverrides } from './define-locale'
+import { esTeamSkills } from './es_team_skills'
 
 // Provider-source copy for Capabilities > Skills, wired into es.ts as `catalog`.
 export const esCatalog = {
@@ -11,6 +12,9 @@ export const esCatalog = {
     shareTitle: name => `Compartir ${name}`,
     sharedBy: name => `Compartido por ${name}`,
     sharedByYou: 'Compartido por ti',
+    recommended: 'Recomendado',
+    recommendedVersionNewer: (recommended, shown) => `Versión recomendada: V${recommended}. V${shown} es más reciente.`,
+    recommendedVersionViewing: (recommended, shown) => `Versión recomendada: V${recommended}. Estás viendo V${shown}.`,
     shareVersion: version => `Versión ${version}`,
     shareFiles: count => `${count} ${count === 1 ? 'archivo' : 'archivos'}`,
     shareSections: 'Secciones',
@@ -34,5 +38,6 @@ export const esCatalog = {
       unmanaged_local: 'Copia local no gestionada', pending: 'Operación pendiente', unavailable: 'Fuente no disponible',
       unknown: 'Resultado desconocido', completed: 'Completada', failed: 'Operación rechazada'
     }
-  }
+  },
+  team: esTeamSkills
 } satisfies TranslationOverrides['catalog']

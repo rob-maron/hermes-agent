@@ -58,8 +58,9 @@ function providerInstall(skill: SkillInfo, verdict: ProviderUpdateVerdict, updat
 }
 
 /** The installed entries plus each plugin-served row this profile hasn't installed. An installed
- *  row stays this profile's entry but takes its source's reported usage and category (its folder is
- *  the plugin's install layout, not a category), so it ranks and files with the rest of its source. */
+ *  row stays this profile's entry but takes its source's reported usage, category (its folder is
+ *  the plugin's install layout, not a category) and recommended version, so it ranks, files and is
+ *  marked with the rest of its source; `listing` keeps how the source names and describes it. */
 export function withSourceEntries(catalog: { entries: CatalogEntry[]; skillsById: Map<string, unknown> }, sourceEntries: CatalogEntry[]) {
   if (!sourceEntries.length) { return catalog.entries }
   const rows = new Map(sourceEntries.map(entry => [entry.id, entry]))
@@ -70,6 +71,9 @@ export function withSourceEntries(catalog: { entries: CatalogEntry[]; skillsById
     return row ? {
       ...entry,
       ...(row.sourceUsage === undefined ? {} : { sourceUsage: row.sourceUsage }),
+      ...(row.recommendedVersion === undefined ? {} : { recommendedVersion: row.recommendedVersion }),
+      ...(row.lifecycle === undefined ? {} : { lifecycle: row.lifecycle }),
+      listing: { author: row.provider?.author ?? null, category: row.category, description: row.description, name: row.name },
       ...(row.category === 'uncategorized' ? {} : { category: row.category, categoryLabel: row.categoryLabel })
     } : entry
   })

@@ -1,9 +1,19 @@
 import { capabilityScoped, type ProfileScope, profileScopeKey } from '@/api/client'
 import type { SkillHubResult } from '@/types/hermes'
-import type { CatalogAction, CatalogOperation, CatalogPreview, CatalogProvider, CatalogReview } from '@/types/skill-catalog'
+import type {
+  CatalogAction,
+  CatalogLifecycleFields,
+  CatalogManageAction,
+  CatalogOperation,
+  CatalogPreview,
+  CatalogProvider,
+  CatalogReview,
+  CatalogSourceRow
+} from '@/types/skill-catalog'
 
 export interface ProviderSearchPage {
-  results: (SkillHubResult & { provider?: CatalogProvider; category?: string | null; usage?: number | null })[]
+  results: (SkillHubResult &
+    CatalogLifecycleFields & { provider?: CatalogProvider; category?: string | null; usage?: number | null })[]
   next_cursor?: string | null
   timed_out?: string[]
   provider_errors?: { source: string; code: string; message: string }[]
@@ -22,12 +32,16 @@ export function catalogRequest<T>(profile: ProfileScope, path: string, body?: un
 // Core admits one catalog search per profile, including searches from different query keys.
 const searchQueues = new Map<string, Promise<unknown>>()
 
-export function searchProvider(profile: ProfileScope, source: string, query: string, cursor: string | null, signal?: AbortSignal) {
+/** `includeInactive` also asks for the skills that are not live and that the viewer may see; send it
+ *  only to a source with the `lifecycle` feature. */
+export function searchProvider(profile: ProfileScope, source: string, query: string, cursor: string | null, signal?: AbortSignal, includeInactive = false) {
   const pin = capabilityScoped(profile)
   const scope = profileScopeKey(pin)
   const params = new URLSearchParams({ source, q: query, limit: '20' })
 
   if (cursor) { params.set('cursor', cursor) }
+
+  if (includeInactive) { params.set('include_inactive', 'true') }
 
   const request = (searchQueues.get(scope) ?? Promise.resolve()).then(() => {
     // Query text or source changes can retire this search while it waits for its turn.
@@ -59,4 +73,10 @@ export function reviewProvider(profile: ProfileScope, identifier: string, action
 
 export function confirmProvider(profile: ProfileScope, review: CatalogReview, acknowledgements: string[]) {
   return catalogRequest<CatalogOperation>(profile, 'confirm', { identifier: review.identifier, action: review.action, review_token: review.review_token, acknowledgements })
+}
+
+/** Change a shared skill's lifecycle state. Every action but `publish` carries the viewer's reason.
+ *  Answers with the skill's row after the change. */
+export function manageProvider(profile: ProfileScope, identifier: string, action: CatalogManageAction, reason: string | null) {
+  return catalogRequest<{ entry: CatalogSourceRow }>(profile, 'manage', { identifier, action, ...(reason === null ? {} : { reason }) })
 }

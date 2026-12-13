@@ -1,5 +1,5 @@
 import { compactNumber } from '@hermes/shared'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -24,6 +24,8 @@ interface CatalogMetadataProps {
   onOpen?: () => void
   /** Details show everything; cards can disclose the rest without opening. */
   limit?: number
+  /** Leads the first chip row: a card's Recommended chip, where it costs the name no room. */
+  lead?: ReactNode
 }
 
 interface CatalogChip {
@@ -52,6 +54,44 @@ export function CatalogHeaderMeta({ entry, shelved = false }: { entry: CatalogEn
         </Badge>
       )}
     </span>
+  )
+}
+
+/** The team's Recommended chip, as the Portal shows it: on cards (leading their chips) and rows
+ *  whenever the source recommends any version; beside the detail's title only for the recommended
+ *  version (`shownOnly`), which otherwise carries `CatalogRecommendedLine`. */
+export function CatalogRecommendedBadge({ entry, shownOnly = false }: { entry: CatalogEntry; shownOnly?: boolean }) {
+  const { t } = useI18n()
+  const version = entry.recommendedVersion
+
+  if (!version || (shownOnly && entry.version && version !== entry.version)) {
+    return null
+  }
+
+  return (
+    <Badge className="shrink-0" size="xs" variant="success">
+      {t.catalog.provider.recommended}
+    </Badge>
+  )
+}
+
+/** The Portal's line under a detail's title when it shows a version the source doesn't recommend. */
+export function CatalogRecommendedLine({ entry }: { entry: CatalogEntry }) {
+  const { t } = useI18n()
+  const { recommendedVersion: recommended, version: shown } = entry
+
+  if (!recommended || !shown || recommended === shown) {
+    return null
+  }
+
+  const newer = Number(shown) > Number(recommended)
+
+  return (
+    <p className="mt-1 text-xs text-(--ui-text-secondary)">
+      {newer
+        ? t.catalog.provider.recommendedVersionNewer(recommended, shown)
+        : t.catalog.provider.recommendedVersionViewing(recommended, shown)}
+    </p>
   )
 }
 
@@ -93,7 +133,7 @@ export function CatalogRating({ entry }: { entry: CatalogEntry }) {
 }
 
 /** One metadata projection for Skills and Plugins, in cards, lists and details. */
-export function CatalogMetadata({ entry, onCategory, onTag, onSearch, onOpen, limit }: CatalogMetadataProps) {
+export function CatalogMetadata({ entry, onCategory, onTag, onSearch, onOpen, limit, lead }: CatalogMetadataProps) {
   const { t } = useI18n()
   const c = t.catalog
   const [expanded, setExpanded] = useState(false)
@@ -175,7 +215,10 @@ export function CatalogMetadata({ entry, onCategory, onTag, onSearch, onOpen, li
 
   return (
     <span className="flex flex-col gap-2" data-catalog-metadata>
-      <span className="flex flex-wrap items-center gap-1">{primary.filter(item => item.label).map(chip)}</span>
+      <span className="flex flex-wrap items-center gap-1">
+        {lead}
+        {primary.filter(item => item.label).map(chip)}
+      </span>
       {secondary.length > 0 && (
         <span className="flex flex-wrap items-center gap-1" data-catalog-tags>
           {visible.map(chip)}

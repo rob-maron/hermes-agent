@@ -150,6 +150,75 @@ describe('plugin-served usage', () => {
 
     expect([entry.sourceUsage, entry.usage]).toEqual([341, undefined])
   })
+
+  it('reads the version its source recommends, and none when the row names none', () => {
+    const [picked, plain] = parseCatalog('skills', [
+      { name: 'notes', identifier: 'plugin.team:notes', source: 'plugin.team', recommended_version: '3' },
+      { name: 'retro', identifier: 'plugin.team:retro', source: 'plugin.team', recommended_version: null }
+    ])
+
+    expect([picked.recommendedVersion, plain.recommendedVersion]).toEqual(['3', undefined])
+  })
+})
+
+describe('plugin-served lifecycle', () => {
+  const row = (fields: object) => ({
+    name: 'notes',
+    identifier: 'plugin.team:notes',
+    source: 'plugin.team',
+    provider: { label: 'Team Skills', actions: ['install'] },
+    ...fields
+  })
+
+  it('reads a row with no lifecycle fields as a live skill nobody here may manage', () => {
+    const [entry] = parseCatalog('skills', [row({})])
+
+    expect(entry.lifecycle).toEqual({
+      manage: [],
+      mine: false,
+      publishedAt: null,
+      requirements: [],
+      status: 'active',
+      statusBy: null,
+      statusChangedAt: null,
+      statusReason: null,
+      usageUnit: null
+    })
+  })
+
+  it('reads why a skill is not live and what the viewer may do, dropping what the contract does not name', () => {
+    const [entry] = parseCatalog('skills', [
+      row({
+        status: 'taken_down',
+        status_by: 'admin',
+        status_reason: 'Exposes credentials',
+        status_changed_at_ms: 1765411200000,
+        mine: true,
+        manage: ['restore', 'approve', 'unpublish'],
+        usage_unit: 'installs',
+        published_at_ms: 1765000000000,
+        requirements: ['Hermes 0.21.5+', '']
+      })
+    ])
+
+    expect(entry.lifecycle).toEqual({
+      manage: ['unpublish', 'restore'],
+      mine: true,
+      publishedAt: 1765000000000,
+      requirements: ['Hermes 0.21.5+'],
+      status: 'taken_down',
+      statusBy: 'admin',
+      statusChangedAt: 1765411200000,
+      statusReason: 'Exposes credentials',
+      usageUnit: 'installs'
+    })
+  })
+
+  it('gives a row of the public catalog no lifecycle', () => {
+    const [entry] = parseCatalog('skills', [{ name: 'notes', identifier: 'official/notes', source: 'official' }])
+
+    expect(entry.lifecycle).toBeUndefined()
+  })
 })
 
 it('names who shared a team skill, and says "you" for the viewer\'s own', () => {

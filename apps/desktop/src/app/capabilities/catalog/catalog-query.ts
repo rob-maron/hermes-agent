@@ -20,6 +20,19 @@ export const catalogDefaultSort = (kind: CatalogKind): CatalogSort => (kind === 
 export const resolveCatalogSort = (choice: CatalogSortChoice, kind: CatalogKind, query: string): CatalogSort =>
   choice === 'auto' || (!query && choice === 'relevance') ? (query ? 'relevance' : catalogDefaultSort(kind)) : choice
 
+/** The order a browser lists by: `choice` as resolved, except that a sources view (Team skills)
+ *  opens on Most used, its recommended skills first, where the others open on the kind's default. */
+export function browserCatalogSort(
+  choice: CatalogSortChoice,
+  kind: CatalogKind,
+  query: string,
+  sourcesOnly: boolean
+): CatalogSort {
+  const resolved = resolveCatalogSort(choice, kind, query)
+
+  return sourcesOnly && choice === 'auto' && resolved === catalogDefaultSort(kind) ? 'usage' : resolved
+}
+
 export interface CatalogFacets {
   sources: string[]
   categories: string[]
@@ -112,8 +125,9 @@ export function filterCatalog(
 }
 
 /** Returns a new array; `discover` keeps the feed's curated order. `relevance` is most starred
- *  first, keeping feed order among equal or unknown stars; rankCatalogMatches puts the name-first
- *  search tiers on top of whichever order is chosen. */
+ *  first, keeping feed order among equal or unknown stars; `usage` puts what a source recommends
+ *  first, then the rest, each most used first. rankCatalogMatches puts the name-first search tiers
+ *  on top of whichever order is chosen. */
 export function sortCatalog(entries: CatalogEntry[], sort: CatalogSort, kind: CatalogKind) {
   if (sort === 'discover') {
     return entries
@@ -128,7 +142,12 @@ export function sortCatalog(entries: CatalogEntry[], sort: CatalogSort, kind: Ca
   }
 
   if (sort === 'usage') {
-    return [...entries].sort((a, b) => (shownUsage(b) ?? -1) - (shownUsage(a) ?? -1) || a.name.localeCompare(b.name))
+    return [...entries].sort(
+      (a, b) =>
+        Number(!a.recommendedVersion) - Number(!b.recommendedVersion) ||
+        (shownUsage(b) ?? -1) - (shownUsage(a) ?? -1) ||
+        a.name.localeCompare(b.name)
+    )
   }
 
   if (sort === 'name') {

@@ -528,15 +528,38 @@ Hosted connector accounts belong to the Nous identity: agents
 sharing that identity share those accounts, and removing one affects them all.
 Read-only command search must not replace an agent editor's writable inventory.
 
-Capabilities has three tabs, in this order: Connectors, Plugins, Skills, and opens on the first.
-It has no Tools tab: tools are switched per agent, in that agent's settings (the palette's Tools
-row opens that page). Connectors are set up on Capabilities only, for the agent chosen in its
-header: an agent's settings have no Connectors page, and the agent Overview's Connectors row and
-any older link to that page open Capabilities > Connectors on that agent. An agent's Plugins page
-is its installed plugins and nothing else, like a phone's list of installed apps: each row has
-its switch, and Uninstall where the plugin can be removed (not bundled or package-installed ones);
-it neither lists nor fetches the library, and one link in its banner goes to Capabilities >
-Plugins, where installing lives. An agent's Skills page keeps its "not added" section.
+The redesign splits classic's one Capabilities page into two destinations. **Connections** has two
+tabs, Apps then Messaging. **Hermes Market** (the routed Capabilities page) has no tab row: its
+header carries a search and one switch, All | Plugins | Skills, and it opens on All. Neither has a
+Tools view: tools are switched per agent, in that agent's settings (the palette's Tools row opens
+that page), and an old link to the Tools tab lands on All. Connectors are set up on Connections
+only, for the agent chosen in its header: an agent's settings have no Connectors page, and the
+agent Overview's Connectors row and any older link to that page open Connections on that agent. An
+agent's Plugins page is its installed plugins and nothing else, like a phone's list of installed
+apps: each row has its switch, and Uninstall where the plugin can be removed (not bundled or
+package-installed ones); it neither lists nor fetches the library, and one link in its banner goes
+to Hermes Market > Plugins, where installing lives. An agent's Skills page keeps its "not added"
+section, and is the only place a skill is switched on or off: the market installs and removes, it
+does not switch.
+
+Hermes Market's three views (`app/capabilities/market/`, `app/capabilities/team/`; the contract is
+under "Hermes Market and Team Skills" below):
+
+- **All** is one page, Plugins then Skills under one hairline: Featured and the first Official
+  plugins, then the team's three most installed skills and the first community skills. Each group
+  links to its full view. The Team Skills block is absent when no team source is offered.
+- **Plugins** is the full plugin catalog, with its tools (Filters, Sort, Install from Git, the
+  agent installs go to) in one bar under the header. Its description keeps the hand-off to Agent
+  settings, where a plugin's switches are.
+- **Skills** is the skills directory, under its own header ("Hermes Market › Skills"): the team's
+  skills (**Team Skills**, the default while a team source is offered) or the public catalog
+  (**Community Skills**), a Community | Team Skills switch between them. With no team source there is
+  no switch and the page is the public catalog. A team skill opens in a sheet; everything else
+  keeps the catalog's dialog.
+
+The URL names only what differs from the defaults: `?tab=plugins`, `?tab=skills`, and
+`&view=discover` for Community. The user-facing name of a team source is always **Team Skills**;
+"Collective Wisdom" is an internal name and never reaches the interface.
 
 Usage collection belongs to a consenting connection/profile, not merely the
 foreground UI. Changing scope revokes the old metrics binding immediately;
@@ -1359,6 +1382,16 @@ roles, roving focus and keys are the underline bar's.
 A page that loads in fills its first paint with placeholders shaped like the loaded content
 (`SettingsCardSkeleton`: the card's 64px rows and 48px add row), never arbitrary spacers.
 
+A page with no tab row may carry its own controls at the end of the H1 row (`PageSearchShell`'s
+`headerActions`: Hermes Market's search and its All | Plugins | Skills switch). They scroll away
+with the title. Such a page has no shell bar for its content's tools to pin into, so the content
+places one itself with `PageToolsBar` (`app/page-search-shell.tsx`): the same pinned bar, fed by the
+same `PageStickySecondaryControls` / `PageStickySecondaryTrailing` portals as a tab's second row,
+showing the compact page name once the title has scrolled away. `hidden` drops the bar without
+remounting the content (a category page that owns the page head). Its row holds no tabs, so its
+controls keep their labels and the search its width down to a 56rem bar (a tab's row folds them at
+68rem, `page-search-shell.css`).
+
 The page's edges are one rule, read from these tokens and the page stage contract: the column's first
 row (a breadcrumb, else the H1) starts `--portal-page-top` under the stage's top, never inside that
 inset; its sides keep `--page-content-inset` at least (16 on compact); the header ends in its own gap
@@ -1452,6 +1485,66 @@ agent first (a Routines section and tab; rev 11/16, 1264:40927), each with its s
 error dot while it needs attention, and opens one on the Routines page. The chat list carries no routines;
 runs never join Chats. The sidebar's scheduled-jobs section and the statusbar's Cron item are classic
 only, and classic keeps `CronView`.
+
+### Hermes Market and Team Skills (`app/capabilities/market/`, `app/capabilities/team/`)
+
+The market overview, the Team Skills directory and the team skill sheet are redesign-only surfaces
+built from the primitives and tokens above; `market.css` and `team.css` hold their layout and no
+colour, radius or motion value of their own. Classic keeps its catalog unchanged.
+
+**Header.** `MarketHeaderControls` sits in the page header's actions: an outline icon button that
+opens a `SearchField` in place (click, or `/` outside a field and with no overlay open; Escape or
+its clear button closes and clears it and returns focus to the button, and an empty field folds back
+when focus leaves it), then a `SegmentedControl`. The search filters every section of the view it
+is on.
+
+**Overview (All).** Group headings carry an info `Tip`; section descriptions live only there. The
+Featured slider and the plugin and community cards reuse the catalog's own parts
+(`CatalogFeaturedSlider`, `CatalogHeaderMeta`, the catalog's install actions), so an entry opens
+the same detail dialog as in its full view. The Team Skills spotlight (one large card, two small)
+is the only place artwork sits behind a card: a thumbnail of Desktop's bundled artwork, chosen
+from the skill's id so a skill always wears the same picture, under a scrim that runs from the
+card's own fill (where the copy sits) to clear, with a slow drift on hover that
+`prefers-reduced-motion` removes. The pictures are dark ones, so light draws each the way its
+canvas draws Ascend (a pale engraving on the light ground, `portal-artwork.css`) and runs the scrim
+from that ground. A custom skin paints no artwork there, as on the window. A group
+with nothing to show is not drawn, and the hairline appears only between two drawn groups.
+
+**Directory (Team Skills).** One toolbar row: search, then All | Installed | Not installed for
+members and a status menu for admins (install states, then "Retired" for skills that are not
+live), then the category popover (a find field, grouped checkboxes with counts, "Show N skills",
+Clear). Applied filters repeat as removable chips. "Needs your attention" counts updates.
+"Popular" is a `Reel` of ranked cards, shown only with no filter on and at least three live skills
+at the threshold. Cards are flat: category badge and label, name, two-line description, a hairline,
+the byline with the usage count, and one action (Install, Installed, Update, or a quiet status
+pill). The whole card opens the sheet. Empty, loading and failed states are `EmptyState`,
+`Skeleton` and the catalog's alert.
+
+**Sheet.** `components/ui/sheet` at the routines sheet's width, with its own motion. Header: an
+initials tile, the name, a status `Badge`, the byline. A not-live skill opens with an `Alert`
+saying who made it so and, where the source tells this viewer, why. Sections: Agents (hidden with
+one agent), About with its meta row, Security checks, Version history, Advanced (content hash,
+files, the SKILL.md preview), and Activity for an admin on a not-live skill. The footer is sticky:
+"Manage skill" (a `DropdownMenu` of exactly the actions the source lists for this viewer) at the
+start, the primary action at the end, and the reason installation is blocked when the skill is not
+live. A manage action is a step inside the sheet, never a second dialog: Back, a role `Badge`, what
+will happen, a required reason (`Textarea` in a `Field`, refused when blank or over the source's
+1024-byte limit), Cancel and the confirm.
+
+**Agents.** With two or more agents the sheet picks which ones get the skill (a `Popover` of rows
+carrying the checkbox primitive's mark and each agent's orb, "Apply to all agents" first); a fresh install starts with
+none chosen and says so inline when Install is pressed. A card's Install opens the sheet in that
+case and installs in one click with a single agent. Each agent's state is read from its own
+profile; one the source does not serve, or that holds its own copy of the skill, is a disabled row
+with the reason. Saving installs and uninstalls per agent and reports each failure by agent.
+
+**Data rules.** The surfaces draw only what the source sends (`types/skill-catalog.ts`): the count
+is worded "teammates" or "installs" by `usage_unit` and left out when there is none; a category is
+drawn when the row has one, mapped to one of the ten areas when its slug plainly names it and
+shown in its own words under "Other" otherwise, and the category control is absent while no loaded
+skill has one; the organization chip appears once the source names the organization. The team's
+Recommended pick keeps its `CatalogRecommendedBadge` (top right of a card's category row, beside
+the status badge in the sheet) and lists first under "Most installed".
 
 ### Discovery: splashes and the notifications tray (`app/discovery/`)
 

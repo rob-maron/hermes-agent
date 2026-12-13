@@ -238,6 +238,29 @@
   }
 }
 
+/* A tools bar (`PageToolsBar`) has no tabs on its row, so the whole column is its controls' and
+   the first tier waits until they would truly crowd: down to 56rem they keep their labels, the
+   scope select its width and the search box its own. */
+@container page-tab-bar (min-width: 56rem) and (max-width: 68rem) {
+  .page-redesigned [data-tools-bar] .portal-page-sticky-controls .catalog-filter-btn-label,
+  .page-redesigned [data-tools-bar] .portal-page-sticky-controls .plugin-install-action > span {
+    display: inline;
+  }
+
+  .page-redesigned [data-tools-bar] .portal-page-sticky-controls .catalog-filter-btn {
+    padding-inline: 0.75rem;
+  }
+
+  .page-redesigned [data-tools-bar] .portal-page-sticky-controls .capability-header-scope [data-slot='select-trigger'] {
+    max-width: 11rem;
+  }
+
+  .page-redesigned [data-tools-bar] .portal-page-sticky-controls .capability-search-v2 > :first-child {
+    min-width: 8rem;
+    flex: 1 1 14rem;
+  }
+}
+
 @container page-tab-bar (max-width: 36rem) {
   .page-redesigned .portal-page-sticky-controls .capability-header-scope {
     display: none;

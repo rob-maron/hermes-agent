@@ -5,7 +5,7 @@ import { Lock } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 
 import { catalogAuthor, type CatalogEntry, type CatalogKind } from './catalog-data'
-import { CatalogHeaderMeta, CatalogMetadata } from './catalog-metadata'
+import { CatalogHeaderMeta, CatalogMetadata, CatalogRecommendedBadge } from './catalog-metadata'
 
 interface CatalogListRowProps {
   entry: CatalogEntry
@@ -52,6 +52,7 @@ export function CatalogListRow({
       <span className="pointer-events-none min-w-0 flex-1">
         <span className="flex items-center gap-2">
           <span className="truncate text-[0.78rem] font-medium">{entry.name}</span>
+          <CatalogRecommendedBadge entry={entry} />
           {installed && <Codicon className="shrink-0 text-(--ui-text-tertiary)" name="check" />}
           {entry.locked && (
             <span

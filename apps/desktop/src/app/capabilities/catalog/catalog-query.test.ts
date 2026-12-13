@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { type CatalogEntry, parseCatalog } from './catalog-data'
 import {
+  browserCatalogSort,
   type CatalogFacets,
   catalogSortOptions,
   catalogSortValues,
@@ -104,6 +105,24 @@ describe('source-reported usage', () => {
     const rows = [{ ...entry('mine', 'local'), usage: 50 }, { ...entry('team-hit', 'team'), usage: 10, sourceUsage: 341 }, { ...entry('team', 'team'), sourceUsage: 128 }]
 
     expect(sortCatalog(rows, 'usage', 'skills').map(row => row.name)).toEqual(['team-hit', 'team', 'mine'])
+  })
+
+  it('puts what the source recommends first, then the rest, each most used first', () => {
+    const rows = [
+      { ...entry('busy', 'team'), sourceUsage: 90 },
+      { ...entry('picked', 'team'), sourceUsage: 5, recommendedVersion: '2' },
+      { ...entry('quiet', 'team'), sourceUsage: 1 },
+      { ...entry('picked-hit', 'team'), sourceUsage: 40, recommendedVersion: '1' }
+    ]
+
+    expect(sortCatalog(rows, 'usage', 'skills').map(row => row.name)).toEqual(['picked-hit', 'picked', 'busy', 'quiet'])
+  })
+
+  it('opens a sources view on Most used, and leaves a search or a picked order alone', () => {
+    expect(browserCatalogSort('auto', 'skills', '', true)).toBe('usage')
+    expect(browserCatalogSort('auto', 'skills', '', false)).toBe('discover')
+    expect(browserCatalogSort('auto', 'skills', 'notes', true)).toBe('relevance')
+    expect(browserCatalogSort('name', 'skills', '', true)).toBe('name')
   })
 })
 

@@ -1,3 +1,5 @@
+import type { TeamSkillsTranslations } from './types_team_skills'
+
 export interface CatalogTranslations {
   add: string
   added: string
@@ -99,6 +101,11 @@ export interface CatalogTranslations {
     /** Who shared a team skill: a teammate's name, or the signed-in person. */
     sharedBy: (name: string) => string
     sharedByYou: string
+    /** A team source's Recommended chip, and the Portal's line under a detail's title when it shows
+     *  a newer version than the recommended one, or any other version. */
+    recommended: string
+    recommendedVersionNewer: (recommended: string, shown: string) => string
+    recommendedVersionViewing: (recommended: string, shown: string) => string
     shareVersion: (version: string) => string
     /** A share review's folded list of the files it sends. */
     shareFiles: (count: number) => string
@@ -122,6 +129,8 @@ export interface CatalogTranslations {
     preview: string
     status: Record<'not_installed' | 'installed' | 'removed' | 'unmanaged_local' | 'pending' | 'unavailable' | 'unknown' | 'completed' | 'failed', string>
   }
+  /** Hermes Market's overview, the Team Skills directory and the skill sheet (redesign). */
+  team: TeamSkillsTranslations
   toolsets: {
     mostUsed: string
     mostUsedBlurb: string

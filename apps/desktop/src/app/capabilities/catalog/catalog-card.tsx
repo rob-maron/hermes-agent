@@ -7,7 +7,13 @@ import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 
 import { catalogAuthor, type CatalogEntry, catalogLabel } from './catalog-data'
-import { CatalogDates, CatalogHeaderMeta, CatalogMetadata, CatalogRating } from './catalog-metadata'
+import {
+  CatalogDates,
+  CatalogHeaderMeta,
+  CatalogMetadata,
+  CatalogRating,
+  CatalogRecommendedBadge
+} from './catalog-metadata'
 
 export function catalogIcon(category: string) {
   const icons: Record<string, string> = {
@@ -129,6 +135,7 @@ export const CatalogCard = memo(function CatalogCard({ entry, action, accentInde
           >
             <span className="catalog-card-title line-clamp-2 min-w-0 break-words text-lg">{variant === 'default' ? entry.name : catalogLabel(entry.name)}</span>
           </RowButton>
+          {variant !== 'default' && <CatalogRecommendedBadge entry={entry} />}
           {variant === 'default' && action && (
             <span className="relative shrink-0 opacity-[.66] transition-opacity group-hover:opacity-100 group-hover:transition-none group-focus-within:opacity-100 group-focus-within:transition-none">
               {action}
@@ -137,10 +144,13 @@ export const CatalogCard = memo(function CatalogCard({ entry, action, accentInde
         </div>
         {/* In a fixed-height grid cell the description is what gives way. */}
         <div className="flex min-h-0 min-w-0 flex-col gap-2">
-          {variant === 'default' && <span className="flex w-full items-center gap-2 text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)">
-            <span className="min-w-0 flex-1 truncate">{author}</span>
-            <CatalogHeaderMeta entry={entry} shelved={shelved} />
-            <CatalogRating entry={entry} />
+          {/* The chips wrap under a name that needs the room: who shared a team skill matters more. */}
+          {variant === 'default' && <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-1 text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)">
+            <span className="max-w-full min-w-0 flex-auto truncate" title={author || undefined}>{author}</span>
+            <span className="flex max-w-full min-w-0 items-center gap-2">
+              <CatalogHeaderMeta entry={entry} shelved={shelved} />
+              <CatalogRating entry={entry} />
+            </span>
           </span>}
           <span className="catalog-card-description line-clamp-4 min-h-0 text-[length:var(--conversation-caption-font-size)] leading-relaxed text-(--ui-text-secondary)">
             {entry.description}
@@ -154,6 +164,7 @@ export const CatalogCard = memo(function CatalogCard({ entry, action, accentInde
           <div className="catalog-card-metadata px-3 pb-3 [&_button]:relative">
             <CatalogMetadata
               entry={entry}
+              lead={<CatalogRecommendedBadge entry={entry} />}
               onCategory={onCategory}
               onOpen={() => onOpen(entry)}
               onSearch={onSearch}

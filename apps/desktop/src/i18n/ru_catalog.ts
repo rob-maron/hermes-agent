@@ -1,4 +1,5 @@
 import type { TranslationOverrides } from './define-locale'
+import { ruTeamSkills } from './ru_team_skills'
 
 const resultWord = (count: number) => {
   const n = Math.abs(count) % 10
@@ -85,6 +86,9 @@ export const ruCatalog = {
     shareTitle: name => `Поделиться: ${name}`,
     sharedBy: name => `Опубликовано: ${name}`,
     sharedByYou: 'Опубликовано вами',
+    recommended: 'Рекомендовано',
+    recommendedVersionNewer: (recommended, shown) => `Рекомендуемая версия: V${recommended}. V${shown} новее.`,
+    recommendedVersionViewing: (recommended, shown) => `Рекомендуемая версия: V${recommended}. Вы смотрите V${shown}.`,
     shareVersion: version => `Версия ${version}`,
     shareFiles: count => `Файлов: ${count}`,
     shareSections: 'Разделы',
@@ -108,7 +112,8 @@ export const ruCatalog = {
       unmanaged_local: 'Неуправляемая локальная копия', pending: 'Операция ожидает', unavailable: 'Источник недоступен',
       unknown: 'Результат неизвестен', completed: 'Завершено', failed: 'Операция отклонена'
     }
-  }
+  },
+  team: ruTeamSkills
 } satisfies TranslationOverrides['catalog']
 
 export const ruSkillDeepLink = {

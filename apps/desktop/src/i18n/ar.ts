@@ -11,6 +11,7 @@ import { arDiagnostics } from './ar_diagnostics'
 import { arFirstRun } from './ar_first_run'
 import { arInbox } from './ar_inbox'
 import { arSettings } from './ar_settings'
+import { arTeamSkills } from './ar_team_skills'
 import { defineLocale, type TranslationOverrides } from './define-locale'
 import { portalComposerCopy } from './portal-composer-copy'
 import { simplifiedAgentsCopy } from './simplified-agents'
@@ -52,6 +53,7 @@ export const arOverrides = {
   },
 
   catalog: {
+    team: arTeamSkills,
     searchCategories: 'البحث في الفئات',
     noCategoryMatches: (query: string) => `لا توجد فئات تطابق «${query}».`,
     clearSearch: 'مسح البحث',
@@ -127,6 +129,9 @@ export const arOverrides = {
       shareTitle: name => `مشاركة ${name}`,
       sharedBy: name => `شاركه ${name}`,
       sharedByYou: 'شاركته أنت',
+      recommended: 'موصى به',
+      recommendedVersionNewer: (recommended, shown) => `الإصدار الموصى به: V${recommended}. الإصدار V${shown} أحدث.`,
+      recommendedVersionViewing: (recommended, shown) => `الإصدار الموصى به: V${recommended}. أنت تعرض V${shown}.`,
       shareVersion: version => `الإصدار ${version}`,
       shareFiles: count => `عدد الملفات: ${count}`,
       shareSections: 'الأقسام',

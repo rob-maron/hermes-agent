@@ -42,6 +42,8 @@ export default defineConfig(
           'src/app/routines/**/*.tsx',
           'src/app/library/**/*.tsx',
           'src/app/discovery/**/*.tsx',
+          'src/app/capabilities/market/**/*.tsx',
+          'src/app/capabilities/team/**/*.tsx',
           'src/app/chat/items/**/*.tsx',
           'src/app/chat/sidebar/simplified-*.tsx',
           'src/**/portal-*.tsx',

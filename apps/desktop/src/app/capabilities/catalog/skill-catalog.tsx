@@ -20,6 +20,7 @@ import { CatalogAddButton } from './catalog-add-button'
 import { CatalogAlert } from './catalog-alert'
 import { CatalogBrowser } from './catalog-browser'
 import type { CatalogEntry } from './catalog-data'
+import type { SourceMore } from './catalog-discovery'
 import { useProviderAction } from './provider-action'
 import { useProviderCatalog, useProviderUpdates } from './provider-catalog'
 import { ProviderActions, ProviderDetail, ProviderNotices } from './provider-detail'
@@ -56,6 +57,32 @@ interface SkillCatalogProps {
   /** The redesigned page's view, with its switch; absent where the page has one layout. */
   view?: SkillsView
   onViewChange?: (next: SkillsView) => void
+  /** Hermes Market (redesign) frames the catalog itself: its overview and its Skills directory draw
+   *  the team's skills on their own and the public catalog through `browser`. */
+  frame?: (parts: SkillCatalogFrame) => ReactNode
+}
+
+/** What a page that frames the catalog is handed. */
+export interface SkillCatalogFrame {
+  /** The public catalog's browser, wired as this catalog wires it, without the sources' rows. */
+  browser: ReactNode
+  /** The offered plugin-served sources. */
+  sources: CatalogSource[]
+  /** Every row the sources serve, joined with what this agent has installed from them. Not live
+   *  rows are included where the source and the viewer's role allow. */
+  teamEntries: CatalogEntry[]
+  /** Each source's paging, and the fetch for the next page. */
+  providers: ReturnType<typeof useProviderCatalog>
+  /** Ask the sources again whether they are ready (a retry for one that is not). */
+  refreshSources: () => void
+  /** This agent already has the public catalog's entry. */
+  isInstalled: (entry: CatalogEntry) => boolean
+  /** Review-backed install, update, uninstall and share for this agent. */
+  controller: ReturnType<typeof useProviderAction>
+  /** The agent's own skills a source would take as a share. */
+  shareable: SkillInfo[]
+  profile: ProfileScope
+  installTarget?: string
 }
 
 /** The profile's installed skills as catalog rows, with the lookups the browser matches the public
@@ -152,9 +179,69 @@ function ProviderEntryActions({ entry, surface, controller, target, toggle }: { 
   )
 }
 
+const NO_SKILLS: SkillInfo[] = []
+
 const supplementalEntries = memoArgs((catalog: ReturnType<typeof installedSkillCatalog>, ...entries: CatalogEntry[]) =>
   withSourceEntries(catalog, entries)
 )
+
+type InstalledCatalog = ReturnType<typeof installedSkillCatalog>
+
+/** What the browser lists. A framed catalog (Hermes Market) shows the sources' rows on its own
+ *  page, so its browser is the public catalog alone: no source rows, shelves or filter. */
+const browserFeed = memoArgs(
+  (framed: boolean, catalog: InstalledCatalog, entries: CatalogEntry[], sources: CatalogSource[], more?: SourceMore) =>
+    framed
+      ? {
+          entries: catalog.entries.filter(entry => !entry.provider),
+          isSuperseded: (entry: CatalogEntry) => Boolean(entry.provider) || catalog.isSuperseded(entry),
+          sourceMore: undefined,
+          sources: undefined
+        }
+      : { entries, isSuperseded: catalog.isSuperseded, sourceMore: more, sources: providerSourceLabels(sources) }
+)
+
+const teamRows = memoArgs((entries: CatalogEntry[]) => entries.filter(entry => entry.provider))
+
+const shareableSkills = memoArgs((skills: SkillInfo[]) => skills.filter(skill => isEditableProvenance(skill.provenance)))
+
+/** A framed catalog loads every row its sources serve (the page filters them itself). */
+const sourceQuery = (framed: boolean, query?: string) => (framed ? '' : (query ?? ''))
+
+interface SkillCatalogNoticesProps extends HubIdentityLoadingProps {
+  hubError: Error | null
+  officialError: Error | null
+  onRefreshHub: () => void
+  onRefreshOfficial: () => void
+}
+
+/** A failed bootstrap read (with its retry), and classic's loading cue while the hub fills in. */
+function SkillCatalogNotices({ hubError, officialError, onRefreshHub, onRefreshOfficial, ...loading }: SkillCatalogNoticesProps) {
+  const { t } = useI18n()
+
+  return (
+    <>
+      {(officialError || hubError) && (
+        <CatalogAlert
+          onRetry={() => {
+            if (officialError) {
+              onRefreshOfficial()
+            }
+
+            if (hubError) {
+              onRefreshHub()
+            }
+          }}
+          retryLabel={t.skills.refresh}
+          title={t.skills.skillsLoadFailed}
+        >
+          {(hubError ?? officialError)?.message}
+        </CatalogAlert>
+      )}
+      <HubIdentityLoading {...loading} />
+    </>
+  )
+}
 
 interface HubIdentityLoadingProps extends Pick<SkillCatalogProps, 'installedPending' | 'notice'> {
   hasHubSkills: boolean
@@ -202,10 +289,12 @@ function ScopedSkillCatalog({
   renderInstalledAction,
   renderToggle,
   view,
-  onViewChange
+  onViewChange,
+  frame
 }: SkillCatalogProps) {
   const { t } = useI18n()
   const h = t.skills.hub
+  const framed = Boolean(frame)
 
   // "Try …" nudges from the user's own skills: search reads categories, not just names.
   const searchHints = useMemo(
@@ -282,7 +371,7 @@ function ScopedSkillCatalog({
 
   // A source retry goes back to the bootstrap that published its descriptor.
   const refreshSources = published.origin === 'hub' ? refreshHub : refreshOfficial
-  const providers = useProviderCatalog(providerSources, profile, query ?? '')
+  const providers = useProviderCatalog(providerSources, profile, sourceQuery(framed, query), framed)
   const providerAction = useProviderAction(profile)
   const { reviewing } = providerAction
   const catalog = installedSkillCatalog(skills, hubData, officialData, updatesData, providerSources)
@@ -327,55 +416,43 @@ function ScopedSkillCatalog({
   const sharing = agentLayout && !pageFrame ? [] : sharingSources(providerSources)
   // A sources view whose sources were all retired falls back to the catalog.
   const shownView = view === 'sources' && !offered.label ? 'discover' : view
+  const entries = supplementalEntries(catalog, ...providers.entries)
+  const feed = browserFeed(framed, catalog, entries, providerSources, providers.sourceMore)
+  const sourceNotices = (
+    <ProviderNotices catalog={providers} check={check} onRefresh={() => void refreshSources()} sources={providerSources} />
+  )
+  // A one-click install draws no dialog unless its review needs a decision.
+  const review = reviewing && (
+    <ProviderReviewDialog controller={providerAction} key={`${providerAction.state!.identifier}:${providerAction.state!.action}`} profile={profile} target={installTarget} />
+  )
 
-  return (
-    <>
-    {view && onViewChange && (
-      <div className="capabilities-subnav">
-        <SkillsViewSwitch onChange={onViewChange} sourcesLabel={offered.label} value={shownView ?? 'yours'} />
-      </div>
-    )}
-    {/* A one-click install draws no dialog unless its review needs a decision. */}
-    {reviewing && <ProviderReviewDialog controller={providerAction} key={`${providerAction.state!.identifier}:${providerAction.state!.action}`} profile={profile} target={installTarget} />}
+  const browser = (
     <CatalogBrowser
       actions={actions}
       agentLayout={agentLayout}
       detailSuppressed={reviewing}
       drilldownActive={drilldownActive}
-      installedEntries={supplementalEntries(catalog, ...providers.entries)}
+      installedEntries={feed.entries}
       installedOnly={installedOnly}
       installedPending={installedPending || identityPending}
       isInstalled={catalog.isInstalled}
       isInstalling={entry => installing.has(installIdentifier(entry) ?? '')}
-      isSuperseded={catalog.isSuperseded}
+      isSuperseded={feed.isSuperseded}
       kind="skills"
       matchInstalled={catalog.matchInstalled}
       notice={
         <>
           {notice}
-          <ProviderNotices catalog={providers} check={check} onRefresh={() => void refreshSources()} sources={providerSources} />
-          {(officialError || hubError) && (
-            <CatalogAlert
-              onRetry={() => {
-                if (officialError) {
-                  void refreshOfficial()
-                }
-
-                if (hubError) {
-                  void refreshHub()
-                }
-              }}
-              retryLabel={t.skills.refresh}
-              title={t.skills.skillsLoadFailed}
-            >
-              {(hubError ?? officialError)?.message}
-            </CatalogAlert>
-          )}
-          <HubIdentityLoading
+          {!framed && sourceNotices}
+          <SkillCatalogNotices
             hasHubSkills={hasHubSkills}
+            hubError={hubError}
             hubPending={hubPending}
             installedPending={installedPending}
             notice={notice}
+            officialError={officialError}
+            onRefreshHub={() => void refreshHub()}
+            onRefreshOfficial={() => void refreshOfficial()}
           />
         </>
       }
@@ -438,9 +515,40 @@ function ScopedSkillCatalog({
         return skill ? renderInstalledDetail(skill, inDialog) : null
       }}
       searchHints={searchHints}
-      sourceMore={providers.sourceMore}
-      sources={providerSourceLabels(providerSources)}
+      sourceMore={feed.sourceMore}
+      sources={feed.sources}
     />
+  )
+
+  if (frame) {
+    return (
+      <>
+        {review}
+        {frame({
+          browser,
+          controller: providerAction,
+          installTarget,
+          isInstalled: catalog.isInstalled,
+          profile,
+          providers,
+          refreshSources: () => void refreshSources(),
+          shareable: sharing.length ? shareableSkills(skills) : NO_SKILLS,
+          sources: providerSources,
+          teamEntries: teamRows(entries)
+        })}
+      </>
+    )
+  }
+
+  return (
+    <>
+    {view && onViewChange && (
+      <div className="capabilities-subnav">
+        <SkillsViewSwitch onChange={onViewChange} sourcesLabel={offered.label} value={shownView ?? 'yours'} />
+      </div>
+    )}
+    {review}
+    {browser}
     </>
   )
 }

@@ -11,12 +11,23 @@ from hermes_cli.skill_catalog.validation import CatalogError, _reference, valida
 # Seconds one provider call may take, queueing included: a catalog page sends several routes at once and
 # their provider calls can run one after another. Reads ride the stock catalog responses, so a read
 # budget is also the longest a slow provider can delay them.
-_BUDGETS = dict(availability=10, installed=10, search=15, inspect=20, check=20, review=60, confirm=60)
+_BUDGETS = dict(availability=10, installed=10, search=15, inspect=20, check=20, review=60, confirm=60,
+                manage=30)
+
+
+def _for_features(entry, method, request):
+    """The lifecycle additions reach only a provider that declares the ``lifecycle`` feature."""
+    if 'lifecycle' in entry.descriptor.features:
+        return request
+    if method == 'manage':
+        raise CatalogError('unsupported', 'Catalog source does not support this action.')
+    request.pop('include_inactive', None)
+    return request
 
 
 def call(entry, method, payload, *, deadline=None):
     end = min(deadline or float('inf'), time.monotonic() + _BUDGETS[method])
-    request = validate_request(method, payload)
+    request = _for_features(entry, method, validate_request(method, payload))
     def authorized():
         return entry in snapshot(scope=entry.scope) and entry.authorized()
     with bind_profile_scope(Path(entry.scope)):
@@ -92,7 +103,8 @@ class Service:
                 state = dict(state='unavailable', message=exc.message)
             if state['state'] != 'hidden':
                 rows.append(dict(id=entry.source_id, label=entry.descriptor.label, searchable=True,
-                    provider=dict(id=entry.descriptor.name, plugin_id=entry.plugin_key), **state))
+                    provider=dict(id=entry.descriptor.name, plugin_id=entry.plugin_key),
+                    features=list(entry.descriptor.features), **state))
         return rows
 
     def read(self, method, identifier, payload=None):
@@ -103,6 +115,10 @@ class Service:
             raise CatalogError('outcome_unknown' if method == 'confirm' else 'invalid_response',
                                'Catalog response identity changed.')
         return result
+
+    def manage(self, identifier, action, reason=None):
+        """Change a shared skill's lifecycle state; the provider answers with the entry afterwards."""
+        return self.read('manage', identifier, dict(action=action, reason=reason))
 
     def review(self, identifier, action, version=None):
         result = self.read('review', identifier, dict(action=action, version=version))

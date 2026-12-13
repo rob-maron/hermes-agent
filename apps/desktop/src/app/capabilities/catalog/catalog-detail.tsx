@@ -15,7 +15,13 @@ import { usePortalShell } from '@/store/shell-variant'
 
 import { catalogIcon, CatalogImage } from './catalog-card'
 import { catalogAuthor, type CatalogEntry, type CatalogKind } from './catalog-data'
-import { CatalogDates, CatalogHeaderMeta, CatalogMetadata } from './catalog-metadata'
+import {
+  CatalogDates,
+  CatalogHeaderMeta,
+  CatalogMetadata,
+  CatalogRecommendedBadge,
+  CatalogRecommendedLine
+} from './catalog-metadata'
 
 interface CatalogDetailProps {
   entry: CatalogEntry
@@ -43,12 +49,14 @@ function CatalogDetailHeader({ entry, action, dialog }: { entry: CatalogEntry; a
             <div className="min-w-0 flex-1">
               <div className={cn('flex min-w-0 items-center gap-2', dialog && !entry.imageUrl && 'pr-14')}>
                 <Title className="min-w-0 flex-1 break-words text-lg font-semibold tracking-tight">{entry.name}</Title>
+                <CatalogRecommendedBadge entry={entry} shownOnly />
                 {action && <span className="shrink-0">{action}</span>}
               </div>
               <div className="mt-1 flex min-w-0 items-center gap-2 text-xs text-(--ui-text-tertiary)">
                 <span className="min-w-0 truncate">{catalogAuthor(entry, t.catalog.provider)}</span>
                 <CatalogHeaderMeta entry={entry} />
               </div>
+              <CatalogRecommendedLine entry={entry} />
             </div>
           </div>
           {(entry.sourceUrl || entry.docsUrl) && (

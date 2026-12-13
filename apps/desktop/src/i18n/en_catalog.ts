@@ -1,3 +1,4 @@
+import { enTeamSkills } from './en_team_skills'
 import type { CatalogTranslations } from './types_catalog'
 
 export const enCatalog: CatalogTranslations = {
@@ -97,6 +98,10 @@ export const enCatalog: CatalogTranslations = {
     shareTitle: name => `Share ${name}`,
     sharedBy: name => `Shared by ${name}`,
     sharedByYou: 'Shared by you',
+    recommended: 'Recommended',
+    recommendedVersionNewer: (recommended, shown) => `Recommended version: V${recommended}. V${shown} is newer.`,
+    recommendedVersionViewing: (recommended, shown) =>
+      `Recommended version: V${recommended}. You’re viewing V${shown}.`,
     shareVersion: version => `Version ${version}`,
     shareFiles: count => `${count} ${count === 1 ? 'file' : 'files'}`,
     shareSections: 'Sections',
@@ -121,6 +126,7 @@ export const enCatalog: CatalogTranslations = {
       unknown: 'Outcome unknown', completed: 'Completed', failed: 'Operation refused'
     }
   },
+  team: enTeamSkills,
   toolsets: {
     mostUsed: 'Most used',
     mostUsedBlurb: 'The toolsets Hermes reaches for most on this profile.',

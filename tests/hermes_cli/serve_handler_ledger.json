@@ -2,7 +2,7 @@
  "counts": {
   "http": {
    "keep-host-wide": 1,
-   "undecided": 372
+   "undecided": 373
   },
   "rpc": {
    "authority": 121,
@@ -345,6 +345,7 @@
   {"current_path": "hermes_cli.web_routers.skills:create_skill", "decision": "undecided", "handler": "POST /api/skills", "kind": "http", "ref": ""},
   {"current_path": "hermes_cli.skill_catalog.http:missing_extension", "decision": "undecided", "handler": "POST /api/skills/hub/confirm", "kind": "http", "ref": ""},
   {"current_path": "hermes_cli.web_routers.skills:install_skill_hub", "decision": "undecided", "handler": "POST /api/skills/hub/install", "kind": "http", "ref": ""},
+  {"current_path": "hermes_cli.skill_catalog.http:missing_extension", "decision": "undecided", "handler": "POST /api/skills/hub/manage", "kind": "http", "ref": ""},
   {"current_path": "hermes_cli.skill_catalog.http:missing_extension", "decision": "undecided", "handler": "POST /api/skills/hub/review", "kind": "http", "ref": ""},
   {"current_path": "hermes_cli.web_routers.skills:uninstall_skill_hub", "decision": "undecided", "handler": "POST /api/skills/hub/uninstall", "kind": "http", "ref": ""},
   {"current_path": "hermes_cli.web_routers.skills:update_skills_hub", "decision": "undecided", "handler": "POST /api/skills/hub/update", "kind": "http", "ref": ""},

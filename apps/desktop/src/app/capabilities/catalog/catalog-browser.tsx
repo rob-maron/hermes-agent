@@ -1,5 +1,15 @@
 import { useStore } from '@nanostores/react'
-import { memo, type ReactNode, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  memo,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 import { Link } from 'react-router'
 
 import { agentCapabilityHref } from '@/app/agent-settings/settings-routes'
@@ -41,6 +51,7 @@ import { type AgentCatalogSection, agentCatalogSections, agentCatalogTags, AVAIL
 import { CatalogAddButton } from './catalog-add-button'
 import { CatalogAlert } from './catalog-alert'
 import { CatalogCard, type CatalogCardVariant } from './catalog-card'
+import { CatalogChromeContext } from './catalog-chrome'
 import { type CatalogEntry, type CatalogKind, useCatalog } from './catalog-data'
 import { CatalogDetail } from './catalog-detail'
 import { CatalogDetailDialog } from './catalog-detail-dialog'
@@ -50,6 +61,7 @@ import { CatalogFilterBar } from './catalog-filter-bar'
 import { CatalogListRow } from './catalog-list-row'
 import { CATALOG_POINTER_ENABLED, trackCatalogPointer } from './catalog-pointer'
 import {
+  browserCatalogSort,
   catalogCategories,
   catalogDefaultSort,
   type CatalogFacets,
@@ -62,7 +74,6 @@ import {
   filterCatalog,
   rankCatalogMatches,
   relatedEntries,
-  resolveCatalogSort,
   sortCatalog,
   sourceFacetValues
 } from './catalog-query'
@@ -580,6 +591,12 @@ function CatalogControlRows({
   drilldownActive,
   onToggleView
 }: CatalogControlRowsProps) {
+  const chrome = useContext(CatalogChromeContext)
+
+  if (chrome.preview) {
+    return null
+  }
+
   const filterBar = (
     <CatalogFilterBar
       actions={actions}
@@ -620,13 +637,16 @@ function CatalogControlRows({
 
   return (
     <PageStickySecondaryControls>
-      <CatalogSearchHeader
-        actions={drilldownActive ? headerActions : undefined}
-        hints={searchHints}
-        kind={kind}
-        onQueryChange={onQueryChange}
-        query={query}
-      />
+      {/* Hermes Market's header owns the search; a category page hides that header, so it keeps its own. */}
+      {(!chrome.searchHidden || drilldownActive) && (
+        <CatalogSearchHeader
+          actions={drilldownActive ? headerActions : undefined}
+          hints={searchHints}
+          kind={kind}
+          onQueryChange={onQueryChange}
+          query={query}
+        />
+      )}
       {filterBar}
       {!drilldownActive && headerActions ? <div className="catalog-row-actions">{headerActions}</div> : null}
     </PageStickySecondaryControls>
@@ -689,6 +709,7 @@ function CatalogFilteredCards({
 }
 
 const CatalogCards = memo(function CatalogCards({
+  action,
   actions,
   card,
   discover,
@@ -703,11 +724,14 @@ const CatalogCards = memo(function CatalogCards({
   onCategory,
   onClear,
   onMore,
+  onOpen,
   onSource,
   scrollKey,
   sourceMore,
   sources
 }: {
+  /** The entry's install control or installed state, for a page that draws the results itself. */
+  action: (entry: CatalogEntry, labeled?: boolean) => ReactNode
   actions?: ReactNode
   card: React.ComponentProps<typeof CatalogDiscovery>['card']
   discover: boolean
@@ -725,15 +749,21 @@ const CatalogCards = memo(function CatalogCards({
   onCategory: (category: string) => void
   onClear: () => void
   onMore: () => void
+  onOpen: (entry: CatalogEntry) => void
   onSource: (source: string) => void
   scrollKey: string
   sourceMore?: SourceMore
   sources?: Record<string, string>
 }) {
+  const { preview } = useContext(CatalogChromeContext)
   const selectedCategories =
     kind === 'skills'
       ? distinctCategoryCount(discoveryFacets.categories, grouping)
       : discoveryFacets.categories.length
+
+  if (preview) {
+    return <>{preview({ action, card, entries, loading: false, onOpen })}</>
+  }
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-catalog-cards={kind}>
@@ -819,6 +849,11 @@ function CatalogLoadState({ error, kind, onRetry }: { error: Error | null; kind:
   const { t } = useI18n()
   const c = t.catalog
   const redesign = usePortalShell()
+  const { preview } = useContext(CatalogChromeContext)
+
+  if (preview) {
+    return <>{preview({ entries: NO_ROWS, loading: !error })}</>
+  }
 
   if (!error) {
     return redesign ? <CatalogSkeleton kind={kind} /> : <PageLoader label={t.skills.loading} />
@@ -838,6 +873,11 @@ function CatalogLoadState({ error, kind, onRetry }: { error: Error | null; kind:
 function CatalogNoResults({ onClear }: { onClear: () => void }) {
   const { t } = useI18n()
   const c = t.catalog
+  const { preview } = useContext(CatalogChromeContext)
+
+  if (preview) {
+    return <>{preview({ entries: NO_ROWS, loading: false })}</>
+  }
 
   return (
     <PanelEmpty
@@ -1231,11 +1271,13 @@ const catalogFilterKey = (facets: CatalogFacets, query: string, sort: CatalogSor
     String(facets.updatesOnly)
   ].join(':')
 
-/** The redesigned catalog is cards-only; classic keeps the list/card choice it persisted. */
+/** The redesigned catalog is cards-only; classic keeps the list/card choice it persisted. A page
+ *  that draws the results itself (the market overview) draws cards, so its details open over it. */
 function useCatalogCardView(twoRow: boolean) {
   const saved = useStore($catalogCardView)
+  const { preview } = useContext(CatalogChromeContext)
 
-  return { cardView: twoRow || saved, savedCardView: saved }
+  return { cardView: twoRow || Boolean(preview) || saved, savedCardView: saved }
 }
 
 /** Exits detail sub-modes (e.g. SKILL.md editor) whenever the actual selected entry changes or unmounts. */
@@ -1398,9 +1440,9 @@ export const CatalogBrowser = memo(function CatalogBrowser({
   const { chooseCategory, restore, setSort, setSortQuiet, sort: sortChoice, toggleCategory, toggleTag } = filters
   useSourceRetirement(sources, filters.facets.sources, filters.dropSources)
 
-  // `auto` follows the query: Relevance while searching, the kind's browse default otherwise. An
+  // `auto` follows the query: Relevance while searching, the view's browse default otherwise. An
   // explicit pick (Name, Newest, …) sticks until the user changes it.
-  const sort = resolveCatalogSort(sortChoice, kind, deferredQuery)
+  const sort = browserCatalogSort(sortChoice, kind, deferredQuery, Boolean(onlySources))
 
   // Clearing the query only widens results, and a deep link clears it while selecting its target.
   useEffect(() => {
@@ -1448,7 +1490,6 @@ export const CatalogBrowser = memo(function CatalogBrowser({
   const { grouping, resolveCategoryValues, chooseCategoryValue } = useSkillCategoryGrouping(redesign, kind, categories, chooseCategory)
 
   const discover = isDiscoverView(facets, deferredQuery, kind, sort, grouping)
-  const pageOrder = filtered
   const currentKey = catalogFilterKey(facets, deferredQuery, sort)
 
   const selected = (selectedId ? visibleById.get(selectedId) : undefined) ?? filtered[0]
@@ -1468,7 +1509,6 @@ export const CatalogBrowser = memo(function CatalogBrowser({
     [closeDetailSurface, handleQueryChange]
   )
 
-  const restoreQuery = handleQueryChange
   const { active, back, closed, drill, reset } = useCatalogDrilldown({
     currentKey,
     enabled: twoRow,
@@ -1477,7 +1517,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
     onActiveChange: onDrilldownChange,
     onChoose: chooseCategory,
     onRestoreFacets: restore,
-    onRestoreQuery: restoreQuery,
+    onRestoreQuery: handleQueryChange,
     onRestoreSort: setSort,
     query: query ?? '',
     resolveValues: resolveCategoryValues,
@@ -1676,6 +1716,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
             ) : cardView ? (
               <>
                 <CatalogCards
+                  action={entryAction}
                   actions={actions}
                   card={card}
                   discover={discover}
@@ -1690,6 +1731,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
                   onCategory={drill}
                   onClear={clearFilters}
                   onMore={loadMore}
+                  onOpen={openEntry}
                   onSource={filters.toggleSource}
                   scrollKey={scrollKey}
                   sourceMore={visibleSourceMore(facets, sourceMore)}
@@ -1705,7 +1747,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
                   onOpenChange={handleDetailOpenChange}
                   onSelect={setSelectedId}
                   open={showCatalogDetail(detailOpen, detailSuppressed)}
-                  order={pageOrder}
+                  order={filtered}
                   selected={selected}
                 />
               </>

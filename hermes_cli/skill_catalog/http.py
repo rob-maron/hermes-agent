@@ -94,6 +94,9 @@ def _search(service, params):
         limit = int(params.get('limit', '20'))
     except ValueError:
         raise CatalogError('invalid_request', 'Invalid search limit.') from None
+    inactive = params.get('include_inactive', 'false')
+    if inactive not in ('true', 'false'):
+        raise CatalogError('invalid_request', 'Invalid search filter.')
     entries = service.entries()
     if source.startswith('plugin.'):
         entry, _ = service.resolve(source + ':lookup')
@@ -102,7 +105,8 @@ def _search(service, params):
     for entry in entries:
         try:
             page = call(entry, 'search', dict(query=params.get('q', ''), limit=limit,
-                        cursor=params.get('cursor') if source != 'all' else None))
+                        cursor=params.get('cursor') if source != 'all' else None,
+                        include_inactive=inactive == 'true'))
             results.extend(page['items'])
             counts[entry.source_id] = len(page['items'])
             if source != 'all':
@@ -135,7 +139,7 @@ async def delegate(request, stock):
     if route == 'uninstall' and type(body) is dict and type(body.get('name')) is str and body['name'].startswith('plugin.'):
         identifier = body['identifier'] = body['name']
     provider = type(identifier) is str and identifier.startswith('plugin.')
-    extension = route in ('review', 'confirm')
+    extension = route in ('review', 'confirm', 'manage')
     selected = body.get('profile') if type(body) is dict else None
     if provider or extension:
         _admit(raw, selected, query)
@@ -203,6 +207,9 @@ async def _action(request, stock, service, body, identifier, route, selected):
     if route == 'review':
         _fields(body, ('identifier', 'action'), ('profile', 'version'))
         return JSONResponse(await _run(service, service.review, identifier, body['action'], body.get('version')))
+    if route == 'manage':
+        _fields(body, ('identifier', 'action'), ('profile', 'reason'))
+        return JSONResponse(await _run(service, service.manage, identifier, body['action'], body.get('reason')))
     if route in ('confirm', 'install', 'update', 'uninstall'):
         action = body.get('action') if route == 'confirm' else route
         _fields(body, ('identifier',), ('profile', 'action', 'review_token', 'acknowledgements', 'name'))

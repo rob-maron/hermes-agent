@@ -164,6 +164,32 @@ describe('withSourceEntries', () => {
     ])
   })
 
+  it('marks an installed source skill with the version its source recommends', () => {
+    const installed = { id: 'plugin.team:notes', name: 'notes', version: '2' } as CatalogEntry
+    const rows = [
+      { id: 'plugin.team:notes', name: 'notes', category: 'uncategorized', recommendedVersion: '3' }
+    ] as CatalogEntry[]
+    const [entry] = withSourceEntries({ entries: [installed], skillsById: new Map([[installed.id, {}]]) }, rows)
+
+    expect(entry).toMatchObject({ version: '2', recommendedVersion: '3' })
+  })
+
+  it("keeps how the source lists an installed skill, and its lifecycle facts, beside this profile's copy", () => {
+    const installed = { id: 'plugin.team:notes', name: 'team/notes', description: 'Local copy', category: 'team', categoryLabel: 'team' } as CatalogEntry
+    const lifecycle = { status: 'unpublished', manage: ['publish'] } as CatalogEntry['lifecycle']
+    const rows = [
+      { id: 'plugin.team:notes', name: 'Meeting Notes', description: 'Turns a transcript into notes', category: 'uncategorized', categoryLabel: 'uncategorized', provider: { author: 'Ada Lovelace' }, lifecycle }
+    ] as unknown as CatalogEntry[]
+    const [entry] = withSourceEntries({ entries: [installed], skillsById: new Map([[installed.id, {}]]) }, rows)
+
+    expect(entry).toMatchObject({
+      name: 'team/notes',
+      category: 'team',
+      lifecycle,
+      listing: { author: 'Ada Lovelace', category: 'uncategorized', description: 'Turns a transcript into notes', name: 'Meeting Notes' }
+    })
+  })
+
   it("keeps an installed skill's own category when its source names none", () => {
     const installed = { id: 'plugin.team:notes', name: 'notes', category: 'research', categoryLabel: 'research' } as CatalogEntry
     const rows = [{ id: 'plugin.team:notes', name: 'notes', category: 'uncategorized', categoryLabel: 'uncategorized' }] as CatalogEntry[]

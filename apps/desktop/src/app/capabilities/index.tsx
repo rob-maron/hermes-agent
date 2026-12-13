@@ -33,6 +33,9 @@ import { prefetchCatalogWhenIdle } from './catalog/catalog-data'
 import { CatalogSkeleton } from './catalog/catalog-skeleton'
 import { ConnectorsTab } from './connectors/connectors-tab'
 import { type ConnectionsCopy, useConnectionsCopy } from './connectors/redesign/connections-copy'
+import { MarketHeaderControls } from './market/market-header'
+import { MarketHome, MarketPluginsView } from './market/market-home'
+import { type SkillsMarket, useMarketNavigation } from './market/market-navigation'
 import { useCapabilitiesPageCopy } from './page-copy'
 import { PluginsTab } from './plugins/plugins-tab'
 import {
@@ -58,10 +61,13 @@ const CAPABILITY_MODES = ['plugins', 'skills', 'connectors', 'toolsets'] as cons
 // Capabilities owns plugins and skills. Both keep classic's tab ids, so old deep links resolve.
 const CONNECTIONS_MODES = ['connectors', 'messaging'] as const
 const CAPABILITIES_MODES = ['plugins', 'skills'] as const
+// Hermes Market, the redesign's routed Capabilities page, opens on one overview of both (All) and
+// switches to either catalog; it has no tab row.
+const MARKET_MODES = ['all', 'plugins', 'skills'] as const
 /** Old Hub links named the Skills tab; a bare `?tab=` value is not in `values`, so map it here. */
 const CAPABILITY_TAB_ALIASES = { hub: 'skills' } as const
 
-type CapabilityMode = (typeof CAPABILITY_MODES)[number] | (typeof CONNECTIONS_MODES)[number]
+type CapabilityMode = (typeof CAPABILITY_MODES)[number] | (typeof CONNECTIONS_MODES)[number] | 'all'
 type CapabilitySurface = 'all' | 'capabilities' | 'connections'
 interface CapabilitiesViewProps extends React.ComponentProps<'section'> {
   setStatusbarItemGroup?: SetStatusbarItemGroup
@@ -106,10 +112,10 @@ export function CapabilitiesView({
 }: CapabilitiesViewProps) {
   const { t } = useI18n()
   const redesign = usePortalShell()
-  const presentation = capabilitiesPresentation(redesign, embedded, Boolean(fixedProfile), installedPluginsOnly)
-  const agentControls = !useStore($capabilitiesManagedPerAgent) || Boolean(fixedProfile)
   const surface = requestedSurface ?? 'all'
-  const modes = capabilityModes(redesign, Boolean(fixedProfile), surface)
+  const presentation = capabilitiesPresentation(redesign, embedded, Boolean(fixedProfile), installedPluginsOnly, surface)
+  const agentControls = !useStore($capabilitiesManagedPerAgent) || Boolean(fixedProfile)
+  const modes = capabilityModes(redesign, Boolean(fixedProfile), surface, presentation.market)
   const [selectedMode, setMode] = useSelectedMode(modes, embedded)
   const mode = fixedMode ?? selectedMode
   const connCopy = useConnectionsCopy()
@@ -117,6 +123,7 @@ export function CapabilitiesView({
   const reloadsOwnerChat = useReloadsOwnerChat()
 
   const [query, setQuery] = useState('')
+  const marketNavigation = useMarketNavigation()
   const [connectorsSubview, setConnectorsSubview] = useState(false)
   // A category page owns the shell's header (HADESK-387); it belongs to the tab it was opened on.
   const [catalogDrilldown, setCatalogDrilldown] = useState(false)
@@ -142,19 +149,22 @@ export function CapabilitiesView({
   // Plugins' switches are not on this page: the agent's settings are one inline link in the description
   // (HADESK-336), not a control in either row of the tab header. Connectors and Skills are switched here.
   const pageCopy = useCapabilitiesPageCopy(mode === 'connectors' || mode === 'skills')
-  const pageDescription =
-    pageCopy.beforeAgentSettings === undefined ? (
-      pageCopy.what
-    ) : (
-      <>
-        {pageCopy.what}
-        {pageCopy.beforeAgentSettings}
-        <Link className="page-description-link" to={agentSettingsHref}>
-          {t.skills.openAgentSettings}
-        </Link>
-        {pageCopy.afterAgentSettings}
-      </>
-    )
+  const agentSettingsHandOff = pageCopy.beforeAgentSettings !== undefined && (
+    <>
+      {pageCopy.beforeAgentSettings}
+      <Link className="page-description-link" to={agentSettingsHref}>
+        {t.skills.openAgentSettings}
+      </Link>
+      {pageCopy.afterAgentSettings}
+    </>
+  )
+
+  const pageDescription = (
+    <>
+      {pageCopy.what}
+      {agentSettingsHandOff}
+    </>
+  )
 
   // Only fetch installed Skills / Tools lists when the active surface includes those tabs.
   const wantsSkills = modes.includes('skills')
@@ -200,7 +210,22 @@ export function CapabilitiesView({
   const pending = mode === 'toolsets' && !(skills && toolsets)
   const redesignedInventory = presentation.inventoryFrame
 
+  const {
+    market: marketScope,
+    secondary: secondaryAction,
+    trailing: searchTrailingAction
+  } = capabilitiesHeaderActions(presentation, mode, scope, agentControls)
+
   const tabContent = {
+    // Hermes Market's overview: both catalogs in brief, each under its own heading.
+    all: () => (
+      <MarketHome
+        onShowPlugins={marketNavigation.showPlugins}
+        plugins={tabContent.plugins()}
+        query={query}
+        skills={tabContent.skills(true)}
+      />
+    ),
     // The gateway instance backs ONLY the live `reload.mcp` RPC, and it is the
     // ACTIVE gateway's socket — for a scope pinned to a different backend that
     // (config edits still apply on that backend's next session).
@@ -243,7 +268,7 @@ export function CapabilitiesView({
           scopeSelector={pluginsScopeSelector(agentControls, scope)}
         />
       ),
-    skills: () => (
+    skills: (overview = false) => (
       // Skills are switched here in both shells, like Connectors: for the agent picked in the header.
       <SkillsTab
         agentControls={agentControls || !scope.resolving}
@@ -253,6 +278,7 @@ export function CapabilitiesView({
         installedPending={!skills || skillsFailed}
         installTarget={scope.target}
         key={`skills-${scope.key}`}
+        market={skillsMarket(presentation, overview, query, marketScope, marketNavigation)}
         onDrilldownChange={setCatalogDrilldown}
         onQueryChange={setQuery}
         onRefresh={() => void refreshCapabilities()}
@@ -298,6 +324,8 @@ export function CapabilitiesView({
     connectorsLabel: redesignedInventory ? connCopy.page.appsTab : undefined,
     description: pageDescription,
     fixedMode,
+    handOff: agentSettingsHandOff,
+    mode,
     modes,
     presentation,
     skills,
@@ -305,17 +333,11 @@ export function CapabilitiesView({
     toolsets
   })
 
-  const { secondary: secondaryAction, trailing: searchTrailingAction } = capabilitiesHeaderActions(
-    presentation,
-    mode,
-    scope,
-    agentControls
-  )
-
   const shellProps: React.ComponentProps<typeof PageSearchShell> & { 'data-capabilities-v2'?: true } = {
     ...props,
     activeTab: mode,
     'data-capabilities-v2': presentation.pageFrame || undefined,
+    headerActions: marketHeaderActions(presentation, mode, marketNavigation.show, query, setQuery),
     hideHeader: meta.hideHeader,
     onTabChange: id => setMode(id as CapabilityMode),
     pageDescription: meta.pageDescription,
@@ -335,7 +357,13 @@ export function CapabilitiesView({
           pending={pending}
           skeleton={capabilitiesSkeleton(presentation, query, setQuery)}
         >
-          {tabContent[mode]()}
+          <MarketPluginsView
+            active={presentation.market && mode === 'plugins'}
+            inline={catalogDrilldown}
+            scope={marketScope}
+          >
+            {tabContent[mode]()}
+          </MarketPluginsView>
         </CapabilityLoadGate>
       </CapabilitiesBody>
     )
@@ -422,6 +450,9 @@ interface CapabilitiesPresentation {
   installedPlugins: boolean
   /** Classic keeps the scope selector beside the header search. */
   headerScope: boolean
+  /** Hermes Market: the redesign's routed Capabilities page, with its own header controls and its
+   *  overview, in place of the tab row. */
+  market: boolean
 }
 
 /** One place derives how this view presents itself from the shell, embedding and pinning. */
@@ -429,7 +460,8 @@ function capabilitiesPresentation(
   redesign: boolean,
   embedded: boolean,
   pinned: boolean,
-  installedPluginsOnly: boolean
+  installedPluginsOnly: boolean,
+  surface: CapabilitySurface
 ): CapabilitiesPresentation {
   const pageFrame = redesign && !embedded
   const agentLayout = redesign && pinned
@@ -440,7 +472,8 @@ function capabilitiesPresentation(
     agentLayout,
     inventoryFrame: pageFrame && !agentLayout,
     installedPlugins: agentLayout && installedPluginsOnly,
-    headerScope: !redesign
+    headerScope: !redesign,
+    market: pageFrame && !agentLayout && surface === 'capabilities'
   }
 }
 
@@ -521,7 +554,8 @@ function useReloadsOwnerChat(): boolean {
 const capabilityModes = (
   redesign: boolean,
   pinned: boolean,
-  surface: CapabilitySurface
+  surface: CapabilitySurface,
+  market: boolean
 ): readonly CapabilityMode[] => {
   if (pinned) {
     return CAPABILITY_MODES
@@ -535,7 +569,7 @@ const capabilityModes = (
     return CONNECTIONS_MODES
   }
 
-  return CAPABILITIES_MODES
+  return market ? MARKET_MODES : CAPABILITIES_MODES
 }
 
 /** The redesigned Connections destination: today's connector surface, with Messaging beside it. */
@@ -570,6 +604,9 @@ interface CapabilitiesShellMetaInput {
   connectorsLabel?: string
   description?: React.ReactNode
   fixedMode?: CapabilityMode
+  /** The sentence that sends one agent's switches to its settings, where this page has none. */
+  handOff?: React.ReactNode
+  mode: CapabilityMode
   modes: readonly CapabilityMode[]
   presentation: CapabilitiesPresentation
   skills?: unknown[]
@@ -587,12 +624,35 @@ function capabilitiesShellMeta({
   connectorsLabel,
   description,
   fixedMode,
+  handOff,
+  mode,
   modes,
   presentation,
   skills,
   t,
   toolsets
 }: CapabilitiesShellMetaInput): CapabilitiesShellMeta {
+  if (presentation.market) {
+    // Hermes Market has no tab row: its header carries the search and the All | Plugins | Skills
+    // switch. A category page and the Skills directory draw their own header (breadcrumb and H1).
+    const ownHeader = catalogDrilldown || mode === 'skills'
+
+    // The Plugins view keeps the hand-off its tab had: a plugin's switches are in an agent's settings.
+    const subtitle = (
+      <>
+        {t.catalog.team.market.subtitle}
+        {mode === 'plugins' && handOff}
+      </>
+    )
+
+    return {
+      hideHeader: ownHeader,
+      pageDescription: ownHeader ? undefined : subtitle,
+      pageTitle: ownHeader ? undefined : 'Hermes Market',
+      tabs: []
+    }
+  }
+
   const tabs =
     fixedMode || connectorsDrilldown || catalogDrilldown
       ? []
@@ -625,7 +685,7 @@ function capabilitiesHeaderActions(
   mode: CapabilityMode,
   scope: CapabilityScope,
   agentControls: boolean
-): { secondary?: React.ReactNode; trailing?: React.ReactNode } {
+): { market?: React.ReactNode; secondary?: React.ReactNode; trailing?: React.ReactNode } {
   if (presentation.headerScope) {
     return { trailing: mode === 'plugins' ? undefined : <CapabilityScopeSelector installs={mode === 'skills'} scope={scope} /> }
   }
@@ -640,6 +700,12 @@ function capabilitiesHeaderActions(
     </div>
   )
 
+  // Hermes Market has no tab row for a second row to sit under: its catalog views place the tools
+  // bar themselves, with the scope at its end.
+  if (presentation.market) {
+    return { market: scopeEl }
+  }
+
   // Passing `secondary` is what mounts the row below the tabs: only Plugins and Skills have tools
   // of their own to put there. Every other tab keeps the header it had before HADESK-336.
   if (mode === 'plugins' || mode === 'skills') {
@@ -647,6 +713,44 @@ function capabilitiesHeaderActions(
   }
 
   return { trailing: scopeEl }
+}
+
+/** Hermes Market's header controls: its search and the All | Plugins | Skills switch. */
+function marketHeaderActions(
+  presentation: CapabilitiesPresentation,
+  mode: CapabilityMode,
+  onMode: (mode: (typeof MARKET_MODES)[number]) => void,
+  query: string,
+  onQueryChange: (query: string) => void
+): React.ReactNode {
+  if (!presentation.market) {
+    return undefined
+  }
+
+  return (
+    <MarketHeaderControls
+      onQueryChange={onQueryChange}
+      onScopeChange={onMode}
+      query={query}
+      scope={mode === 'plugins' || mode === 'skills' ? mode : 'all'}
+    />
+  )
+}
+
+/** How the Skills tab frames itself inside Hermes Market: the overview's Skills sections, or the
+ *  Skills directory. Undefined everywhere else. */
+function skillsMarket(
+  presentation: CapabilitiesPresentation,
+  overview: boolean,
+  query: string,
+  scope: React.ReactNode,
+  navigation: ReturnType<typeof useMarketNavigation>
+): SkillsMarket | undefined {
+  if (!presentation.market) {
+    return undefined
+  }
+
+  return { mode: overview ? 'overview' : 'directory', navigation, query, scope }
 }
 
 /** An agent editor scrolls as one page, so its capability list sizes to content. */
@@ -697,6 +801,7 @@ function capabilityTabs(
   connectorsLabel?: string
 ): PageShellTab[] {
   const tabs: Record<CapabilityMode, Omit<PageShellTab, 'id'>> = {
+    all: { label: t.catalog.team.market.scopes.all },
     skills: { label: t.skills.tabSkills, meta: skills?.length ?? null },
     plugins: { label: t.skills.tabPlugins },
     connectors: { label: connectorsLabel ?? t.connectorsPage.title },
@@ -731,7 +836,8 @@ function useCapabilityAgentSettings(scope: CapabilityScope, mode: CapabilityMode
   const ownerQuery = new URLSearchParams({
     agentProfile: ownerProfile,
     panel: 'capabilities',
-    tab: mode,
+    // The market's overview has no page of its own in an agent's settings.
+    tab: mode === 'all' ? 'plugins' : mode,
     connection: ownerConnection
   })
 

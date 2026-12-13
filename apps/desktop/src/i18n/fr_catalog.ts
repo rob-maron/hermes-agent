@@ -1,4 +1,5 @@
 import type { TranslationOverrides } from './define-locale'
+import { frTeamSkills } from './fr_team_skills'
 
 // Provider-source copy for Capabilities > Skills, wired into fr.ts as `catalog`.
 export const frCatalog = {
@@ -11,6 +12,11 @@ export const frCatalog = {
     shareTitle: name => `Partager ${name}`,
     sharedBy: name => `Partagé par ${name}`,
     sharedByYou: 'Partagé par vous',
+    recommended: 'Recommandé',
+    recommendedVersionNewer: (recommended, shown) =>
+      `Version recommandée : V${recommended}. V${shown} est plus récente.`,
+    recommendedVersionViewing: (recommended, shown) =>
+      `Version recommandée : V${recommended}. Vous consultez V${shown}.`,
     shareVersion: version => `Version ${version}`,
     shareFiles: count => `${count} ${count === 1 ? 'fichier' : 'fichiers'}`,
     shareSections: 'Sections',
@@ -34,5 +40,6 @@ export const frCatalog = {
       unmanaged_local: 'Copie locale non gérée', pending: 'Opération en attente', unavailable: 'Source indisponible',
       unknown: 'Résultat inconnu', completed: 'Terminée', failed: 'Opération refusée'
     }
-  }
+  },
+  team: frTeamSkills
 } satisfies TranslationOverrides['catalog']

@@ -75,9 +75,12 @@ const providerEntries = memoArgs((pages: ProviderSearchPage[][] | undefined) =>
   })))
 )
 
-/** Provider pages have their own scoped cache; public discovery never waits on them. */
-export function useProviderCatalog(sources: CatalogSource[], profile: ProfileScope, query: string) {
+/** Provider pages have their own scoped cache; public discovery never waits on them. With
+ *  `includeInactive`, a source with the `lifecycle` feature is also asked for the skills that are
+ *  not live and that the viewer may see (the Team Skills directory lists them with their status). */
+export function useProviderCatalog(sources: CatalogSource[], profile: ProfileScope, query: string, includeInactive = false) {
   const ready = sources.filter(source => source.state === 'ready' && source.searchable)
+  const lifecycle = new Set(includeInactive ? ready.filter(hasLifecycle).map(source => source.id) : [])
   const scope = profileScopeKey(profile)
   const liveKey = ready.map(source => source.id).join('\n')
 
@@ -86,9 +89,9 @@ export function useProviderCatalog(sources: CatalogSource[], profile: ProfileSco
   }, [scope, liveKey])
 
   const result = useInfiniteQuery({
-    queryKey: [PROVIDER_CATALOG_KEY, scope, ready.map(source => source.id), query],
+    queryKey: [PROVIDER_CATALOG_KEY, scope, ready.map(source => source.id), query, [...lifecycle]],
     queryFn: async ({ pageParam, signal }: { pageParam: SourceCursors; signal?: AbortSignal }): Promise<SourcePage[]> => Promise.all(Object.entries(pageParam).map(async ([source, cursor]) => {
-      try { return { source, ...await searchProvider(profile, source, query, cursor, signal) } }
+      try { return { source, ...await searchProvider(profile, source, query, cursor, signal, lifecycle.has(source)) } }
       catch (error) { return { source, results: [], next_cursor: null, provider_errors: [{ source, code: 'provider_unavailable', message: String(error instanceof Error ? error.message : error) }] } }
     })),
     initialPageParam: Object.fromEntries(ready.map(source => [source.id, null] as const)) as SourceCursors,
@@ -115,6 +118,9 @@ export function useProviderCatalog(sources: CatalogSource[], profile: ProfileSco
 
   return { ...result, entries, failures, sourceMore }
 }
+
+/** The source implements the lifecycle additions: manage, not-live skills, the status fields. */
+export const hasLifecycle = (source: CatalogSource) => Boolean(source.features?.includes('lifecycle'))
 
 /** The sources with a cursor the earlier pages have not already followed; `undefined` ends paging. */
 function nextPageParam(last: SourcePage[], pages: SourcePage[][]): SourceCursors | undefined {

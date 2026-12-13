@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 from hermes_cli.skill_catalog.provider import SkillCatalogProvider
 
 _NAME = re.compile(r"[a-z][a-z0-9-]{0,47}", re.ASCII)
+_FEATURE = re.compile(r"[a-z][a-z0-9_-]{0,47}", re.ASCII)
 
 
 def plain_text(value, limit: int, *, empty: bool = False) -> str:
@@ -31,26 +32,37 @@ def source_id(plugin_key: str, name: str) -> str:
     return f"plugin.{hashlib.sha256(plugin_key.encode('utf-8')).hexdigest()}.{name}"
 
 
+def _features(value) -> tuple:
+    if type(value) not in (tuple, list) or len(value) > 16 or len(set(map(repr, value))) != len(value):
+        raise ValueError("Invalid catalog features.")
+    if any(type(item) is not str or not _FEATURE.fullmatch(item) for item in value):
+        raise ValueError("Invalid catalog features.")
+    return tuple(value)
+
+
 @dataclass(frozen=True)
 class Descriptor:
     schema_version: int
     name: str
     label: str
     implementation_revision: str
+    # The provider's ``features``. A descriptor without the field (an older plugin host) has none.
+    features: tuple = ()
 
     @classmethod
     def from_wire(cls, value: dict):
-        if type(value) is not dict or set(value) != set(cls.__dataclass_fields__):
+        fields = set(cls.__dataclass_fields__)
+        if type(value) is not dict or not fields - {"features"} <= set(value) <= fields:
             raise ValueError("Invalid catalog descriptor.")
         if type(value["schema_version"]) is not int or value["schema_version"] != 1:
             raise ValueError("Unsupported catalog descriptor.")
         source_id("validation", value["name"])
         plain_text(value["label"], 80)
         plain_text(value["implementation_revision"], 256)
-        return cls(**value)
+        return cls(**{**value, "features": _features(value.get("features", ()))})
 
     def to_wire(self) -> dict:
-        return asdict(self)
+        return {**asdict(self), "features": list(self.features)}
 
 
 def describe(provider) -> Descriptor:
@@ -61,7 +73,7 @@ def describe(provider) -> Descriptor:
         "__getattr__" in vars(base) or "__class__" in vars(base) for base in cls.__mro__[:-1]
     ):
         raise ValueError("Catalog must not override attribute access.")
-    return Descriptor.from_wire(dict(schema_version=1, **{
+    return Descriptor.from_wire(dict(schema_version=1, features=inspect.getattr_static(provider, "features", ()), **{
         key: inspect.getattr_static(provider, key, None)
         for key in ("name", "label", "implementation_revision")
     }))

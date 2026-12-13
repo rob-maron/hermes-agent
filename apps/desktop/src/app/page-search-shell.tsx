@@ -1,6 +1,6 @@
 import './page-search-shell.css'
 
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { SearchField } from '@/components/ui/search-field'
@@ -115,6 +115,54 @@ export function usePageStickySecondary(): boolean {
   return useContext(PageStickyControlsContext)?.secondaryEnabled ?? false
 }
 
+/**
+ * A tools bar a page body places itself, for a page with no tab row above its tools (Hermes Market's
+ * catalog views, whose header carries the page's switch instead of tabs). The content's own tools
+ * portal into it exactly as they do into the shell bar's second row (`PageStickySecondaryControls`,
+ * `PageStickySecondaryTrailing`), `action` follows them, and the bar pins to the top of the page's
+ * scroller with the compact page name once the title above it has scrolled away. `hidden` drops the
+ * bar and leaves the tools in the content's own flow, without remounting the content (a category
+ * page that owns the page head).
+ */
+export function PageToolsBar({
+  action,
+  children,
+  hidden = false,
+  title
+}: {
+  action?: ReactNode
+  children: ReactNode
+  hidden?: boolean
+  title?: ReactNode
+}) {
+  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const [trailing, setTrailing] = useState<HTMLElement | null>(null)
+  const scroller = useMemo(() => sentinel?.closest<HTMLElement>('[data-slot="page-scroll"]') ?? null, [sentinel])
+  const pinned = usePageStickyTitle(scroller, sentinel)
+
+  const controls = useMemo<PageStickyControlsSlot | null>(
+    () => (hidden ? null : { node: null, secondary: slot, secondaryEnabled: true, secondaryTrailing: trailing }),
+    [hidden, slot, trailing]
+  )
+
+  return (
+    <PageStickyControlsContext.Provider value={controls}>
+      {!hidden && (
+        <>
+          <PageHeaderSentinel ref={setSentinel} />
+          <PageStickyBar data-tools-bar="" showTitle={pinned} title={title}>
+            <div className="page-sticky-slot" ref={setSlot} />
+            {action}
+            <div className="page-sticky-slot" data-slot="page-sticky-row-secondary-trailing" ref={setTrailing} />
+          </PageStickyBar>
+        </>
+      )}
+      {children}
+    </PageStickyControlsContext.Provider>
+  )
+}
+
 // Tabs are data, not nodes: the shell owns their presentation so every page
 // gets the same behavior — a centered TextTab row on wide viewports that
 // collapses into a dropdown when the header can't fit both search and tabs.
@@ -151,6 +199,9 @@ interface PageSearchShellProps extends React.ComponentProps<'section'> {
   /** Right-aligned control in the header's trailing cell (e.g. a refresh button)
    *  so mouse users get a visible affordance for the refresh hotkey. */
   searchTrailingAction?: ReactNode
+  /** Controls at the end of the redesigned page's H1 row, scrolling away with the title (Hermes
+   *  Market's search and All | Plugins | Skills switch). */
+  headerActions?: ReactNode
   /** A second row under the tab row for the current tab's own tools (HADESK-336). Passing it is
    *  what mounts the row; the tab portals its controls into it with `PageStickySecondaryControls`. */
   secondaryAction?: ReactNode
@@ -211,6 +262,7 @@ function ShellTabStrip({
 }
 
 interface ShellHeaderProps {
+  headerActions?: ReactNode
   hideHeader: boolean
   headerless: boolean
   redesigned: boolean
@@ -226,6 +278,7 @@ interface ShellHeaderProps {
 }
 
 function ShellHeader({
+  headerActions,
   hideHeader,
   headerless,
   redesigned,
@@ -262,7 +315,7 @@ function ShellHeader({
       <PageHeader
         actions={
           singleScroll
-            ? undefined
+            ? headerActions
             : (search || searchTrailingAction) && (
                 <>
                   {search && <div className="page-header-search">{search}</div>}
@@ -308,6 +361,7 @@ export function PageSearchShell({
   tabsAlign = 'center',
   secondaryAction,
   searchTrailingAction,
+  headerActions,
   ...props
 }: PageSearchShellProps) {
   const redesigned =
@@ -423,6 +477,7 @@ export function PageSearchShell({
       {singleScroll ? (
         <div className="page-scroll" data-slot="page-scroll" ref={setScrollNode}>
           <ShellHeader
+            headerActions={headerActions}
             headerless={headerless}
             hideHeader={hideHeader}
             pageDescription={pageDescription}

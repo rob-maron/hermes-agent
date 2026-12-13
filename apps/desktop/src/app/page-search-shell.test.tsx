@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { $shellChoice } from '@/store/shell-variant'
 import { stubMenuDomApis } from '@/test/jsdom'
 
-import { PageSearchShell, PageStickyControls } from './page-search-shell'
+import { PageSearchShell, PageStickyControls, PageStickySecondaryControls, PageToolsBar } from './page-search-shell'
 
 // A tapped tab scrolls itself into view; jsdom has no scrollIntoView.
 stubMenuDomApis()
@@ -187,4 +187,38 @@ it('moves a page’s own search and filters into the slim bar, and leaves them i
   rerender(<Directory />)
   expect(container.querySelector('[data-slot="page-sticky-bar"]')).toBeNull()
   expect(container.querySelector('.page-search-body [data-testid="toolbar"]')).toBeTruthy()
+})
+
+it('carries a tabless page’s controls in its H1 row, and lets the body place the tools bar under it', () => {
+  function Market({ hidden = false }: { hidden?: boolean }) {
+    return (
+      <PageSearchShell headerActions={<button type="button">All</button>} pageTitle="Hermes Market" searchHidden>
+        <PageToolsBar action={<span data-testid="scope" />} hidden={hidden} title="Hermes Market">
+          <PageStickySecondaryControls>
+            <div data-testid="tools">tools</div>
+          </PageStickySecondaryControls>
+          <output>body</output>
+        </PageToolsBar>
+      </PageSearchShell>
+    )
+  }
+
+  $shellChoice.set(true)
+  const { container, rerender } = render(<Market />)
+  const header = container.querySelector('.page-header')!
+  const bars = () => container.querySelectorAll('[data-slot="page-sticky-bar"]')
+
+  // The page has no tab row, so the shell draws no bar of its own: the only one is the body's.
+  expect(header.contains(screen.getByRole('button', { name: 'All' }))).toBe(true)
+  expect(bars()).toHaveLength(1)
+  expect(bars()[0].hasAttribute('data-tools-bar')).toBe(true)
+  expect(header.contains(bars()[0])).toBe(false)
+  expect(bars()[0].contains(screen.getByTestId('tools'))).toBe(true)
+  expect(bars()[0].contains(screen.getByTestId('scope'))).toBe(true)
+
+  // Hidden (a page that owns the head) drops the bar and leaves the tools in the content's flow.
+  rerender(<Market hidden />)
+  expect(bars()).toHaveLength(0)
+  expect(screen.getByTestId('tools').closest('.page-search-body')).not.toBeNull()
+  expect(screen.getByRole('status').textContent).toBe('body')
 })

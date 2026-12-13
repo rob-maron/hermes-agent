@@ -1,0 +1,566 @@
+/* Hermes Market (redesign only): the header's search and scope switch, the overview's two groups
+   (Plugins, Skills) and the Skills directory's head. Only the redesign renders these classes; every
+   value is a token (tokens/*.css). Cards follow the catalog's own in the redesign: a flat fill, no
+   border, a soft lift under the pointer (HADESK-379). */
+
+/* ── Header controls: search, then All | Plugins | Skills ─────────────────────────────────── */
+
+.market-header-controls {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--portal-space-tight);
+}
+
+/* The field opens where its button stood, wide enough to show its prompt whole. */
+.market-header-search {
+  width: 16rem;
+  max-width: 100%;
+}
+
+/* ── The overview page ────────────────────────────────────────────────────────────────────── */
+
+.market-page {
+  width: 100%;
+  max-width: var(--page-content-max-width);
+  margin-inline: auto;
+  padding-inline: var(--page-content-inset);
+  padding-bottom: var(--portal-page-end-space);
+}
+
+/* Each catalog's own frame (catalog-browser.tsx) is sized for a page it fills; here two of them
+   stack in one page, each as tall as what it lists. */
+.market-page [data-catalog],
+.market-page [data-catalog] > div,
+.market-page [data-catalog-results],
+.market-page [data-catalog-results] > div {
+  display: block;
+  height: auto;
+  min-height: 0;
+}
+
+.market-group {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--portal-page-rhythm);
+}
+
+/* The one hairline of the page, between Plugins and Skills. */
+.market-group[data-divided] {
+  margin-top: calc(var(--portal-page-rhythm) * 1.5);
+  padding-top: calc(var(--portal-page-rhythm) * 1.5);
+  border-top: 1px solid var(--portal-stroke-hairline);
+}
+
+.market-group-heading,
+.market-section-title {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--portal-space-tight);
+}
+
+.market-group-heading > h2 {
+  color: var(--ui-text-primary);
+  font-family: var(--portal-font-display);
+  font-size: var(--portal-type-display-lg-size);
+  font-weight: var(--portal-weight-display);
+  letter-spacing: var(--portal-tracking-display);
+  line-height: 1.2;
+}
+
+.market-section {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--portal-space-compact);
+}
+
+.market-section + .market-section,
+.market-section + [data-catalog] .market-section {
+  margin-top: var(--portal-space-compact);
+}
+
+.market-section-title > h3 {
+  color: var(--ui-text-primary);
+  font-size: var(--portal-type-section-size);
+  font-weight: var(--portal-weight-medium);
+  line-height: var(--portal-settings-section-line);
+}
+
+.market-section-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.125rem;
+  color: var(--portal-page-description-ink);
+  font-size: var(--portal-type-meta-size);
+  line-height: var(--portal-settings-section-line);
+}
+
+.market-nous-mark {
+  width: 1rem;
+  height: 1rem;
+}
+
+.market-heading-action {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
+.market-info {
+  color: var(--portal-text-tertiary);
+}
+
+/* A section's description is a sentence, so its tooltip wraps at a reading width. */
+.market-info-tip {
+  max-width: 15rem;
+  white-space: normal;
+}
+
+/* ── Cards shared by the overview ─────────────────────────────────────────────────────────── */
+
+/* The name is the card's one focus stop, stretched over the whole card; real controls sit above. */
+.market-card-open {
+  display: block;
+  min-width: 0;
+  text-align: start;
+}
+
+.market-card-open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: '';
+}
+
+.market-card-open:focus-visible {
+  outline: none;
+}
+
+.market-card-open:focus-visible::after {
+  outline: var(--portal-focus-ring-width) solid var(--portal-focus-ring-color);
+  outline-offset: calc(var(--portal-focus-ring-width) * -1);
+}
+
+.market-card-action {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+:is(.market-plugin-card, .market-community-row) {
+  position: relative;
+  min-width: 0;
+  border-radius: var(--portal-radius-settings-card);
+  background: var(--portal-surface-card);
+}
+
+:is(.market-plugin-card, .market-community-row):is(:hover, :focus-within) {
+  background:
+    linear-gradient(var(--portal-surface-row-hover), var(--portal-surface-row-hover)), var(--portal-surface-card);
+}
+
+:is(.market-plugin-card, .market-community-row, .market-spotlight-card) h4 {
+  overflow: hidden;
+  color: var(--ui-text-primary);
+  font-size: var(--portal-type-section-size);
+  font-weight: var(--portal-weight-medium);
+  line-height: var(--portal-settings-section-line);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.market-plugin-copy, .market-community-copy) > p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--portal-text-secondary);
+  font-size: var(--portal-type-meta-size);
+  line-height: 1.5;
+}
+
+/* ── Official Plugins: three cards, cover art over the copy ───────────────────────────────── */
+
+.market-official {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--portal-settings-card-pad);
+}
+
+.market-plugin-card {
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+}
+
+.market-plugin-cover {
+  position: relative;
+  display: grid;
+  overflow: hidden;
+  flex-shrink: 0;
+  aspect-ratio: 2 / 1;
+  place-items: center;
+  background: var(--portal-surface-control);
+  color: var(--portal-text-quaternary);
+}
+
+/* A plugin's cover is drawn two to one with its title lettered along the bottom, so the band keeps
+   that shape and crops nothing; artwork of another shape fills it. */
+.market-plugin-cover > .market-plugin-cover-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.market-plugin-copy {
+  display: grid;
+  gap: 0.375rem;
+  padding: var(--portal-settings-card-pad) var(--portal-settings-card-pad) 0;
+}
+
+.market-plugin-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--portal-space-tight);
+  margin-top: auto;
+  padding: var(--portal-space-compact) var(--portal-settings-card-pad) var(--portal-settings-card-pad);
+}
+
+/* ── Team Skills spotlight: the one place the artwork shows in the market ─────────────────── */
+
+.market-spotlight {
+  display: grid;
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 1fr);
+  gap: var(--portal-settings-card-pad);
+}
+
+.market-spotlight[data-count='1'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.market-spotlight-side {
+  display: grid;
+  min-width: 0;
+  gap: var(--portal-settings-card-pad);
+}
+
+.market-spotlight-card {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--portal-space-tight);
+  padding: 1.25rem;
+  border-radius: var(--portal-radius-settings-card);
+  background: var(--portal-surface-card);
+  isolation: isolate;
+}
+
+.market-spotlight-card[data-lead] {
+  gap: var(--portal-space-compact);
+  padding: 1.5rem;
+}
+
+/* One of Desktop's bundled artworks (the thumbnails "Make it yours" draws, portal-artwork.css),
+   picked per skill by market-spotlight.tsx. It fills the card past its edges, so the hover drift
+   never shows one. The scrim over it runs from the card's own fill, where the copy sits, to clear
+   in the upper corner, under the brand's tint, so the copy reads on any of them. A custom skin
+   owns its surfaces and paints no artwork, here as on the window. */
+.market-spotlight-art {
+  position: absolute;
+  z-index: -2;
+  inset: -1rem;
+  background: var(--market-spotlight-image) center / cover no-repeat;
+  /* token-exempt: art direction, how much of the picture reads through the scrim */
+  opacity: 0.5;
+  transition:
+    transform var(--portal-motion-slow) var(--portal-ease),
+    opacity var(--portal-motion-slow) var(--portal-ease);
+}
+
+.market-spotlight-art[data-artwork='ascend'] {
+  --market-spotlight-image: url('../../../assets/artwork-ascend-thumb.avif');
+}
+
+.market-spotlight-art[data-artwork='cathedral'] {
+  --market-spotlight-image: url('../../../assets/artwork-cathedral-thumb.avif');
+}
+
+.market-spotlight-art[data-artwork='forest'] {
+  --market-spotlight-image: url('../../../assets/artwork-forest-thumb.avif');
+}
+
+.market-spotlight-art[data-artwork='angel'] {
+  --market-spotlight-image: url('../../../assets/artwork-angel-thumb.avif');
+}
+
+.market-spotlight-art[data-artwork='sword'] {
+  --market-spotlight-image: url('../../../assets/artwork-sword-thumb.avif');
+}
+
+.market-spotlight-art[data-artwork='throne'] {
+  --market-spotlight-image: url('../../../assets/artwork-throne-thumb.avif');
+}
+
+.market-spotlight-art[data-artwork='lattice'] {
+  --market-spotlight-image: url('../../../assets/artwork-lattice-thumb.avif');
+}
+
+.market-spotlight-art[data-artwork='wing'] {
+  --market-spotlight-image: url('../../../assets/artwork-wing-thumb.avif');
+}
+
+.market-spotlight-art[data-focus='1'] {
+  background-position: 80% 20%;
+}
+
+.market-spotlight-art[data-focus='2'] {
+  background-position: 30% 35%;
+}
+
+.market-spotlight-art[data-focus='3'] {
+  background-position: 65% 70%;
+}
+
+/* The pictures are dark ones. Light draws each the way its canvas draws Ascend (portal-artwork.css):
+   turned to a pale engraving on the light ground, so the card stays light and its ink reads. */
+:root[data-shell='portal']:not(.dark):not([data-custom-skin]) .market-spotlight-art {
+  background-color: var(--portal-artwork-ground-light);
+  background-image:
+    linear-gradient(var(--portal-raw-blue), var(--portal-raw-blue)),
+    linear-gradient(var(--portal-raw-gray), var(--portal-raw-gray)), var(--market-spotlight-image);
+  background-blend-mode: lighten, saturation, difference;
+}
+
+:root[data-custom-skin] .market-spotlight-art {
+  display: none;
+}
+
+.market-spotlight-card::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(var(--portal-surface-brand-card), var(--portal-surface-brand-card)),
+    linear-gradient(to top right, var(--portal-surface-card) 35%, transparent);
+  content: '';
+}
+
+/* Light's card fill is a faint ink, which veils nothing: its scrim runs from the light ground
+   (a custom skin keeps the card's own fill, as it has no picture to veil). */
+:root[data-shell='portal']:not(.dark):not([data-custom-skin]) .market-spotlight-card::before {
+  background:
+    linear-gradient(var(--portal-surface-brand-card), var(--portal-surface-brand-card)),
+    linear-gradient(to top right, var(--portal-artwork-ground-light) 35%, transparent);
+}
+
+.market-spotlight-card:is(:hover, :focus-within) .market-spotlight-art {
+  /* token-exempt: art direction, the drift's lift */
+  opacity: 0.65;
+  transform: translate3d(-0.25rem, -0.1875rem, 0) scale(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .market-spotlight-art {
+    transition: none;
+  }
+
+  .market-spotlight-card:is(:hover, :focus-within) .market-spotlight-art {
+    transform: none;
+  }
+}
+
+.market-spotlight-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--portal-space-tight);
+}
+
+.market-spotlight-head > .market-card-open {
+  flex: 1;
+}
+
+.market-spotlight-head > .market-spotlight-marks {
+  margin-inline-start: auto;
+}
+
+.market-spotlight-card[data-lead] h4 {
+  font-family: var(--portal-font-display);
+  font-size: var(--portal-type-display-lg-size);
+  font-weight: var(--portal-weight-display);
+  letter-spacing: var(--portal-tracking-display);
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.market-spotlight-marks {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--portal-space-tight);
+}
+
+.market-spotlight-category,
+.market-spotlight-byline {
+  color: var(--portal-text-tertiary);
+  font-size: var(--portal-type-meta-size);
+  line-height: var(--portal-settings-section-line);
+}
+
+.market-spotlight-category {
+  color: var(--portal-text-secondary);
+}
+
+.market-spotlight-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--portal-text-secondary);
+  font-size: var(--portal-type-meta-size);
+  line-height: 1.5;
+}
+
+.market-spotlight-card[data-lead] .market-spotlight-description {
+  -webkit-line-clamp: 3;
+  font-size: var(--portal-type-ui-size);
+}
+
+.market-spotlight-footer {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--portal-space-tight);
+  margin-top: auto;
+  padding-top: var(--portal-space-tight);
+}
+
+.market-spotlight-byline {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Community Skills: two columns of compact rows ────────────────────────────────────────── */
+
+.market-community {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--portal-space-compact);
+}
+
+.market-community-row {
+  display: flex;
+  align-items: center;
+  gap: var(--portal-space-compact);
+  padding: var(--portal-space-compact) var(--portal-settings-card-pad);
+}
+
+.market-community-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 0.125rem;
+}
+
+.market-icon-badge {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--portal-radius-floating);
+  background: var(--portal-surface-brand-card);
+  color: var(--portal-text-brand);
+}
+
+/* ── Loading ──────────────────────────────────────────────────────────────────────────────── */
+
+.market-skeleton-heading {
+  width: 9rem;
+  height: 2.25rem;
+}
+
+.market-skeleton-hero {
+  height: 13.5rem;
+  border-radius: var(--portal-radius-settings-card);
+}
+
+.market-skeleton-card {
+  height: 15rem;
+  border-radius: var(--portal-radius-settings-card);
+}
+
+.market-skeleton-spotlight {
+  height: 16rem;
+  border-radius: var(--portal-radius-settings-card);
+}
+
+.market-skeleton-row {
+  height: 4.5rem;
+  border-radius: var(--portal-radius-settings-card);
+}
+
+/* ── The Skills directory's head ──────────────────────────────────────────────────────────── */
+
+/* The trail's row also carries the Community | Team Skills switch, so it is a control's height;
+   the page top gives the difference back, and the H1 stays a breadcrumb gap under the row. */
+.skills-directory-header {
+  width: 100%;
+  max-width: var(--page-content-max-width);
+  margin-inline: auto;
+  padding: calc(var(--titlebar-height) + var(--portal-page-top-breadcrumb)) var(--page-content-inset) 0;
+}
+
+.skills-directory-trail {
+  display: flex;
+  min-width: 0;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: var(--portal-space-tight);
+  margin-bottom: var(--portal-breadcrumb-gap);
+}
+
+/* The row centres the trail; the gap to the H1 is the row's (portal-page-header.css gives it to
+   the trail when it stands alone). */
+:root[data-shell='portal'] .skills-directory-trail > .portal-page-breadcrumb {
+  margin-bottom: 0;
+}
+
+.skills-directory-switch {
+  display: inline-flex;
+  margin-inline-start: auto;
+}
+
+.skills-directory-notices {
+  width: 100%;
+  max-width: var(--page-content-max-width);
+  margin-inline: auto;
+  padding-inline: var(--page-content-inset);
+}
+
+.skills-directory-notices:empty {
+  display: none;
+}
+
+/* A narrow pane stacks every row of cards. */
+@container (max-width: 720px) {
+  .market-official,
+  .market-spotlight,
+  .market-community {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,4 +1,5 @@
 import type { TranslationOverrides } from './define-locale'
+import { zhTeamSkills } from './zh_team_skills'
 
 export const zhCatalog = {
   add: '添加',
@@ -77,6 +78,9 @@ export const zhCatalog = {
     shareTitle: name => `共享 ${name}`,
     sharedBy: name => `由 ${name} 共享`,
     sharedByYou: '由你共享',
+    recommended: '推荐',
+    recommendedVersionNewer: (recommended, shown) => `推荐版本：V${recommended}。V${shown} 更新。`,
+    recommendedVersionViewing: (recommended, shown) => `推荐版本：V${recommended}。你正在查看 V${shown}。`,
     shareVersion: version => `版本 ${version}`,
     shareFiles: count => `${count} 个文件`,
     shareSections: '章节',
@@ -100,7 +104,8 @@ export const zhCatalog = {
       unmanaged_local: '未托管的本地副本', pending: '操作待处理', unavailable: '来源不可用',
       unknown: '结果未知', completed: '已完成', failed: '操作被拒绝'
     }
-  }
+  },
+  team: zhTeamSkills
 } satisfies TranslationOverrides['catalog']
 
 export const zhSkillDeepLink = {

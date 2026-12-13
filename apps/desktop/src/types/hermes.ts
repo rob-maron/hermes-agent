@@ -1155,6 +1155,8 @@ export interface ProfileCreatePayload {
 }
 
 export interface ProfileInfo {
+  /** What the agent is for, in a line (profile.yaml description); empty when it has none. */
+  description?: string
   /** Presentation-only label override (profile.yaml display_name). */
   display_name?: string
   /** Bot Mode title (profile.yaml ui_meta['hermes-bots'].title) — the name the
