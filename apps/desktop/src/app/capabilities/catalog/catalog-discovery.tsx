@@ -65,8 +65,10 @@ function skillSections(entries: CatalogEntry[]): [string, string, CatalogEntry[]
   return catalogCategories(entries).map(([key, meta]) => [key, meta.label, buckets.get(key) ?? []])
 }
 
-/** Plugin tiers in page order; community keeps its category shelves. */
-const PLUGIN_TIERS: Exclude<PluginTier, 'community'>[] = ['official', 'verified']
+/** Plugin tiers in page order, which is not the trust order (`PLUGIN_TIER_ORDER`): verified
+ *  plugins lead and Nous's own follow, so the page does not open on first-party work every
+ *  time. Community keeps its category shelves. */
+const PLUGIN_TIERS: Exclude<PluginTier, 'community'>[] = ['verified', 'official']
 
 /** Category shelves shown at first, and how many more each viewport batch / "Show more" adds. */
 const CATEGORY_PAGE = 3
@@ -162,12 +164,12 @@ const discoveryShelves = memoArgs(
   }
 )
 
-/** This week's featured picks and the official tier, as the discovery page shelves them: Hermes
- *  Market's overview draws the same two shelves in brief. */
+/** This week's featured picks and the tier shelves, in page order, as the discovery page shelves
+ *  them: Hermes Market's overview draws the same shelves in brief. */
 export function pluginHighlights(entries: CatalogEntry[]) {
   const { featured, tiers } = discoveryShelves(entries, 'plugins', false, false, currentWeek(), undefined)
 
-  return { featured, official: tiers.find(({ tier }) => tier === 'official')?.items ?? [] }
+  return { featured, tiers }
 }
 
 export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, card, onCategory, onSource, sources, sourceMore, actions, narrowed, byCategory }: {

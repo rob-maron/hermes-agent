@@ -2,6 +2,7 @@ import './catalog.css'
 
 import { type CSSProperties, memo, type ReactNode, useState } from 'react'
 
+import { AvatarChip } from '@/components/ui/avatar-chip'
 import { RowButton } from '@/components/ui/row-button'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
@@ -52,6 +53,34 @@ export function CatalogImage({ src, className }: { src: string; className?: stri
       referrerPolicy="no-referrer"
       src={src}
     />
+  )
+}
+
+/** An official or verified plugin's logo beside its name (`logoUrl`): the app's square
+ *  identity chip around the picture, or around the author's initial when the picture
+ *  does not load. Draws nothing for an entry without one. Size and radius are the
+ *  caller's (`className`). Decorative: the card already names the plugin and its author. */
+export function CatalogLogo({ entry, className }: { entry: CatalogEntry; className?: string }) {
+  const [failed, setFailed] = useState(false)
+
+  if (!entry.logoUrl) {
+    return null
+  }
+
+  return (
+    <AvatarChip aria-hidden className={cn('overflow-hidden', className)} data-catalog-logo name={entry.author || entry.name}>
+      {failed ? undefined : (
+        <img
+          alt=""
+          className="size-full object-cover"
+          decoding="async"
+          loading="lazy"
+          onError={() => setFailed(true)}
+          referrerPolicy="no-referrer"
+          src={entry.logoUrl}
+        />
+      )}
+    </AvatarChip>
   )
 }
 
@@ -125,6 +154,7 @@ export const CatalogCard = memo(function CatalogCard({ entry, action, accentInde
       </div>}
       <div className="catalog-card-copy flex min-h-0 w-full flex-col gap-2 p-3">
         <div className="flex min-w-0 items-center gap-2.5">
+          <CatalogLogo className={variant === 'hero' ? 'size-9 rounded-[9px]' : undefined} entry={entry} key={entry.logoUrl} />
           {/* Its ::after stretches over the whole card, so any empty spot opens the
               detail; real controls sit above it (`relative`). One focus stop per card. */}
           <RowButton

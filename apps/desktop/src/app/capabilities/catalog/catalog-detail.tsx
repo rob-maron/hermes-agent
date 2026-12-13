@@ -13,7 +13,7 @@ import { ExternalLink } from '@/lib/external-link'
 import { cn } from '@/lib/utils'
 import { usePortalShell } from '@/store/shell-variant'
 
-import { catalogIcon, CatalogImage } from './catalog-card'
+import { catalogIcon, CatalogImage, CatalogLogo } from './catalog-card'
 import { catalogAuthor, type CatalogEntry, type CatalogKind } from './catalog-data'
 import {
   CatalogDates,
@@ -46,6 +46,7 @@ function CatalogDetailHeader({ entry, action, dialog }: { entry: CatalogEntry; a
   return (
         <header className="space-y-3">
           <div className="flex min-w-0 items-start gap-3">
+            <CatalogLogo className="size-10 rounded-[10px]" entry={entry} key={entry.logoUrl} />
             <div className="min-w-0 flex-1">
               <div className={cn('flex min-w-0 items-center gap-2', dialog && !entry.imageUrl && 'pr-14')}>
                 <Title className="min-w-0 flex-1 break-words text-lg font-semibold tracking-tight">{entry.name}</Title>

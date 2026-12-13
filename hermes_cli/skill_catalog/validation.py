@@ -229,16 +229,18 @@ def _entry(value, owner):
         tags=_list(lambda v: _text(v, 64, 1), 32), provider=provider,
         category=_nullable(lambda v: _text(v, 64, 1)), usage=_nullable(_integer),
         recommended_version=_nullable(_version),
-        # Lifecycle metadata, all optional. `usage_unit` says what `usage` counts; `status` and the
-        # `status_*` fields say whether the skill is live and who made it not live; `mine`: the viewer
-        # shared it; `manage`: what the viewer may do to it now; `requirements`: short display lines.
-        usage_unit=_nullable(_enum("members|installs")), status=_enum("active|unpublished|taken_down"),
+        # Lifecycle metadata, all optional. `usage_unit` says what `usage` counts; `installs` is how
+        # many installed the skill, whatever `usage` counts; `status` and the `status_*` fields say
+        # whether the skill is live and who made it not live; `mine`: the viewer shared it; `manage`:
+        # what the viewer may do to it now; `requirements`: short display lines.
+        usage_unit=_nullable(_enum("members|installs")), installs=_nullable(_integer),
+        status=_enum("active|unpublished|taken_down"),
         status_by=_nullable(_enum("author|admin")), status_reason=_nullable(_reason),
         status_changed_at_ms=_time_ms, mine=_boolean, manage=_list(_manage_action, 4, unique=True),
         published_at_ms=_time_ms, requirements=_list(lambda v: _text(v, 64, 1), 8)),
-        defaults=dict(category=None, usage=None, recommended_version=None, usage_unit=None, status="active",
-                      status_by=None, status_reason=None, status_changed_at_ms=None, mine=False, manage=[],
-                      published_at_ms=None, requirements=[]))
+        defaults=dict(category=None, usage=None, recommended_version=None, usage_unit=None, installs=None,
+                      status="active", status_by=None, status_reason=None, status_changed_at_ms=None,
+                      mine=False, manage=[], published_at_ms=None, requirements=[]))
     _require(data["identifier"].split(":", 1)[1] == data["id"])
     data["trust_level"] = "community"
     # A skill that is not live offers no install: enforced here, whatever the provider listed.

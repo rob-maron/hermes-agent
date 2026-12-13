@@ -14,6 +14,9 @@ export type TeamInstallState = 'none' | 'installed' | 'update' | 'local' | 'remo
  *  the one who published or changed it. It is the source's English word, never shown as it comes. */
 export const VIEWER_AUTHOR = 'You'
 
+/** What a count of a team skill measures: the teammates who used it lately, or its installs. */
+export type TeamMeasure = 'used' | 'installed'
+
 /** A team skill as the market, the directory and the sheet read it. */
 export interface TeamSkill {
   /** The source's identifier for it (`<source>:<item>`). */
@@ -25,9 +28,11 @@ export interface TeamSkill {
   /** Who shared it, by name; null when the source names no one or it is the viewer (see `mine`). */
   author: string | null
   category: TeamCategory | null
-  /** How many use it, as the source counts (`usageUnit` says what), or null when it sends none. */
-  usage: number | null
-  usageUnit: 'members' | 'installs' | null
+  /** How many teammates used it lately; null when the source counts no use, or keeps this skill's
+   *  count to itself (too few used it to show). */
+  used: number | null
+  /** How many installed it; null when the source sends no count. */
+  installs: number | null
   /** Whether it is live; a skill that is not is hidden from members and cannot be installed. */
   status: CatalogSkillStatus
   statusBy: 'author' | 'admin' | null
@@ -62,6 +67,7 @@ function installState(entry: CatalogEntry): TeamInstallState {
 
 /** A row no source gave lifecycle facts reads as a live skill nobody here may manage. */
 const NO_LIFECYCLE: CatalogLifecycle = {
+  installs: null,
   manage: [],
   mine: false,
   publishedAt: null,
@@ -104,6 +110,10 @@ function teamSkill(entry: CatalogEntry): TeamSkill {
   const name = titleCase(listed.name)
   const named = listed.author ?? (entry.author || null)
   const author = named === VIEWER_AUTHOR ? null : named
+  // A row's one count is its use or its installs, as the row says (unsaid, it is installs: what an
+  // older source counts); a row that counts use may give its installs beside it.
+  const counted = entry.sourceUsage ?? null
+  const used = lifecycle.usageUnit === 'members' ? counted : null
 
   return {
     author,
@@ -113,6 +123,7 @@ function teamSkill(entry: CatalogEntry): TeamSkill {
     id: entry.identifier,
     install,
     installedVersion: installed ? (entry.management?.installed_version ?? entry.version) || null : null,
+    installs: lifecycle.installs ?? (lifecycle.usageUnit === 'members' ? null : counted),
     manage: lifecycle.manage,
     mine: lifecycle.mine || named === VIEWER_AUTHOR,
     name,
@@ -123,8 +134,7 @@ function teamSkill(entry: CatalogEntry): TeamSkill {
     status: lifecycle.status,
     statusBy: lifecycle.statusBy,
     statusReason: lifecycle.statusReason,
-    usage: entry.sourceUsage ?? null,
-    usageUnit: lifecycle.usageUnit,
+    used,
     version: latest || null
   }
 }
@@ -132,23 +142,41 @@ function teamSkill(entry: CatalogEntry): TeamSkill {
 /** The rows the offered sources serve, as team skills. */
 export const teamSkills = memoArgs((entries: CatalogEntry[]) => entries.map(teamSkill))
 
-/** Most installed first; a skill with no count sorts last, then by name. */
-export const byUsage = (a: TeamSkill, b: TeamSkill) => (b.usage ?? -1) - (a.usage ?? -1) || a.name.localeCompare(b.name)
+type Order = (a: TeamSkill, b: TeamSkill) => number
 
+/** Most installed first; a skill with no count sorts last, then by name. */
+const byInstalls: Order = (a, b) => (b.installs ?? -1) - (a.installs ?? -1) || a.name.localeCompare(b.name)
+
+/** Most used first; the skills whose use the source does not show follow, most installed first. */
+const byUsed: Order = (a, b) => (b.used ?? -1) - (a.used ?? -1) || byInstalls(a, b)
+
+const BY: Record<TeamMeasure, Order> = { installed: byInstalls, used: byUsed }
 const live = (skill: TeamSkill) => skill.status === 'active'
 
-/** "Most installed" as the directory lists it: live skills before the ones that are not, the team's
- *  Recommended picks before the rest, each most-installed first. */
-export const byMostInstalled = (a: TeamSkill, b: TeamSkill) =>
-  Number(live(b)) - Number(live(a)) || Number(b.recommended) - Number(a.recommended) || byUsage(a, b)
+/** "Most used" and "Most installed" as the directory lists them: live skills before the ones that
+ *  are not, the team's Recommended picks before the rest, each by the measure's count. */
+export const byMost = (measure: TeamMeasure): Order => {
+  const by = BY[measure]
 
-export const byNewest = (a: TeamSkill, b: TeamSkill) =>
-  Number(live(b)) - Number(live(a)) || (b.publishedAt ?? 0) - (a.publishedAt ?? 0) || byUsage(a, b)
+  return (a, b) => Number(live(b)) - Number(live(a)) || Number(b.recommended) - Number(a.recommended) || by(a, b)
+}
 
-/** The live skills with a usage count, most installed first: the market's spotlight and the
- *  directory's Popular shelf rank by it. */
-export const mostInstalled = memoArgs((skills: TeamSkill[]) =>
-  skills.filter(skill => live(skill) && skill.usage !== null).sort(byUsage)
+export const byNewest: Order = (a, b) =>
+  Number(live(b)) - Number(live(a)) || (b.publishedAt ?? 0) - (a.publishedAt ?? 0) || byUsed(a, b)
+
+/** A skill's own count under a measure; null when the source shows none. */
+export const measured = (skill: TeamSkill, measure: TeamMeasure) => (measure === 'used' ? skill.used : skill.installs)
+
+/** What a team is ranked by until someone chooses: use, where the source shows it for any skill,
+ *  else installs (a small team, where every count of use is kept back, or an older source). */
+export const teamMeasure = memoArgs((skills: TeamSkill[]): TeamMeasure =>
+  skills.some(skill => skill.used !== null) ? 'used' : 'installed'
+)
+
+/** The live skills with a count to show under a measure, highest first: the market's spotlight and
+ *  the directory's Popular shelf rank by it. */
+export const topSkills = memoArgs((skills: TeamSkill[], measure: TeamMeasure) =>
+  skills.filter(skill => live(skill) && (measured(skill, measure) ?? skill.installs) !== null).sort(BY[measure])
 )
 
 /** What the offered sources say about the team as one view. Several sources are possible in the

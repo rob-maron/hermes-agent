@@ -83,8 +83,13 @@ def inspection(**changes):
 def test_a_row_without_lifecycle_fields_is_a_live_skill_nobody_manages():
     plain, = search(row())
     assert (plain['status'], plain['manage'], plain['mine'], plain['requirements']) == ('active', [], False, [])
-    assert [plain[key] for key in ('usage_unit', 'status_by', 'status_reason', 'status_changed_at_ms',
-                                   'published_at_ms')] == [None] * 5
+    assert [plain[key] for key in ('usage_unit', 'installs', 'status_by', 'status_reason', 'status_changed_at_ms',
+                                   'published_at_ms')] == [None] * 6
+
+
+def test_a_row_may_count_installs_beside_its_usage():
+    counted, = search(row(usage=12, usage_unit='members', installs=40))
+    assert (counted['usage'], counted['usage_unit'], counted['installs']) == (12, 'members', 40)
 
 
 def test_a_skill_that_is_not_live_offers_no_install():
@@ -95,6 +100,7 @@ def test_a_skill_that_is_not_live_offers_no_install():
 
 
 @pytest.mark.parametrize('bad', [dict(status='pending'), dict(status_by='member'), dict(usage_unit='people'),
+                                 dict(installs=-1), dict(installs='7'),
                                  dict(manage=['approve']), dict(manage=['publish', 'publish']), dict(mine='yes'),
                                  dict(status_reason=''), dict(published_at_ms='today'),
                                  dict(requirements=['Sandbox only'] * 9), dict(requirements=['x' * 65])])

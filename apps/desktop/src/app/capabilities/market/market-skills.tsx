@@ -14,17 +14,21 @@ import { MARKET_TITLE } from '../catalog/catalog-drilldown'
 import type { SkillCatalogFrame } from '../catalog/skill-catalog'
 import { MarketSkillsSwitch, useMarketSkillsView } from '../catalog/skills-view'
 import { useTeamAgents } from '../team/team-agents'
+import { useTeamBrowse } from '../team/team-browse'
 import { TeamSkillsContext, type TeamSkillsView } from '../team/team-context'
-import { TeamDirectory, TeamShareButton } from '../team/team-directory'
+import { TeamDirectory, TeamGridSkeleton, TeamShareButton } from '../team/team-directory'
+import { categoryTiles, openedTile } from '../team/team-filtering'
 import { TeamSkillSheet } from '../team/team-sheet'
 import {
-  byMostInstalled,
-  mostInstalled,
+  byMost,
+  teamMeasure,
   type TeamSkill,
   teamSkills,
   teamSource,
-  type TeamSource
+  type TeamSource,
+  topSkills
 } from '../team/team-skill'
+import { teamTileLabel } from '../team/team-tiles'
 
 import { MarketCommunity } from './market-community'
 import type { SkillsMarket } from './market-navigation'
@@ -48,11 +52,13 @@ function useEveryPage(providers: Providers) {
   return providers.isSuccess && !hasNextPage
 }
 
-/** The three skills the overview spotlights: the most installed, or (a source that sends no
- *  counts) the first the directory would list. A search keeps only its matches. */
+/** The three skills the overview spotlights: the most used where the source shows use, else the
+ *  most installed, or (a source that sends no counts) the first the directory would list. A search
+ *  keeps only its matches. */
 function spotlightSkills(skills: TeamSkill[], query: string): TeamSkill[] {
-  const ranked = mostInstalled(skills)
-  const pool = ranked.length ? ranked : skills.filter(skill => skill.status === 'active').sort(byMostInstalled)
+  const measure = teamMeasure(skills)
+  const ranked = topSkills(skills, measure)
+  const pool = ranked.length ? ranked : skills.filter(skill => skill.status === 'active').sort(byMost(measure))
   const needle = query.trim().toLowerCase()
 
   return pool.filter(skill => !needle || skill.search.includes(needle)).slice(0, SPOTLIGHT_SHOWN)
@@ -148,19 +154,32 @@ function SourceNotices({ parts }: { parts: SkillCatalogFrame }) {
   )
 }
 
-/** The Skills directory: "Hermes Market › Skills" over a switch between the public catalog
- *  (Community) and the team's own skills. With no team source there is no switch, and the page is
- *  the catalog. A category page of the catalog owns the page head while it is open. */
+/** The Skills directory: "Hermes Market › Skills" over a switch between the agent's own skills, the
+ *  team's (while a team source is offered) and the public catalog (Community). It opens on the
+ *  team's skills, or on the agent's own where there is no team. A category of the team's skills
+ *  is a step of the trail; a category page of the catalog owns the page head while it is open. */
 function SkillsDirectory({ drilldown, market, parts, skills, source }: SkillsViewProps & { drilldown: boolean }) {
   const { t } = useI18n()
   const copy = t.catalog.team
-  const [view, setView] = useMarketSkillsView()
-  const team = source.offered && view === 'sources'
+  const d = copy.directory
+  // Until the sources answer, no team source may only mean "not yet".
+  const [view, setView] = useMarketSkillsView(parts.sourcesPending && !source.offered ? null : source.offered)
+  const browse = useTeamBrowse()
+  const team = view === 'sources'
+  const tile = team ? openedTile(categoryTiles(skills), browse.page) : null
   const [sharing] = source.sharing
+
+  const heads = {
+    discover: { description: copy.market.communityInfo, title: copy.market.community },
+    sources: { description: d.subtitle(source.organization), title: tile ? teamTileLabel(tile, copy) : d.title },
+    yours: { description: d.yoursSubtitle, title: d.views.yours }
+  }
+
+  const head = view ? heads[view] : { description: undefined, title: d.skillsCrumb }
 
   return (
     <>
-      {!drilldown && (
+      {!(drilldown && view === 'discover') && (
         <PageHeader
           actions={
             team && sharing ? (
@@ -175,30 +194,43 @@ function SkillsDirectory({ drilldown, market, parts, skills, source }: SkillsVie
               <PageBreadcrumb
                 items={[
                   { label: MARKET_TITLE, onClick: () => market.navigation.show('all') },
-                  { label: copy.directory.skillsCrumb }
+                  ...(tile
+                    ? [{ label: d.skillsCrumb, onClick: () => browse.open(null) }, { label: head.title }]
+                    : [{ label: d.skillsCrumb }])
                 ]}
                 label={MARKET_TITLE}
               />
               {team && <OrganizationChip name={source.organization} />}
-              {source.offered && (
+              {view && (
                 <span className="skills-directory-switch">
-                  <MarketSkillsSwitch onChange={setView} value={team ? 'sources' : 'discover'} />
+                  <MarketSkillsSwitch onChange={setView} team={source.offered} value={view} />
                 </span>
               )}
             </div>
           }
           className="skills-directory-header"
-          description={team ? copy.directory.subtitle(source.organization) : copy.market.communityInfo}
-          title={team ? copy.directory.title : copy.market.community}
+          description={head.description}
+          title={head.title}
         />
       )}
       <div className="skills-directory-notices">
         <SourceNotices parts={parts} />
       </div>
-      {team ? (
-        <TeamDirectory providers={parts.providers} skills={skills} source={source} />
-      ) : (
-        <PageToolsBar action={market.scope} hidden={drilldown} title={copy.market.community}>
+      {view === null && (
+        <div className="team-directory">
+          <TeamGridSkeleton />
+        </div>
+      )}
+      {view === 'sources' && (
+        <TeamDirectory browse={browse} providers={parts.providers} skills={skills} source={source} />
+      )}
+      {view === 'yours' && (
+        <PageToolsBar action={market.owner} key="yours" title={head.title}>
+          {parts.yours}
+        </PageToolsBar>
+      )}
+      {view === 'discover' && (
+        <PageToolsBar action={market.scope} hidden={drilldown} key="discover" title={head.title}>
           {parts.browser}
         </PageToolsBar>
       )}

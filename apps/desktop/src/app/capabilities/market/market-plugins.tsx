@@ -6,7 +6,7 @@ import { RowButton } from '@/components/ui/row-button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useI18n } from '@/i18n'
 
-import { catalogIcon, CatalogImage } from '../catalog/catalog-card'
+import { catalogIcon, CatalogImage, CatalogLogo } from '../catalog/catalog-card'
 import type { CatalogPreviewParts } from '../catalog/catalog-chrome'
 import { type CatalogEntry, catalogLabel } from '../catalog/catalog-data'
 import { pluginHighlights } from '../catalog/catalog-discovery'
@@ -16,11 +16,12 @@ import { CatalogHeaderMeta } from '../catalog/catalog-metadata'
 import { useMarketGroup } from './market-overview'
 import { MarketGroupHeading, MarketLink, MarketSectionHeading } from './market-section'
 
-/** How many official plugins the overview shows; the Plugins view lists them all. */
-const OFFICIAL_SHOWN = 3
+/** How many plugins of each tier the overview shows; the Plugins view lists them all. */
+const TIER_SHOWN = 3
 
-/** One official plugin: its cover art, name and description, then its tags and its install control
- *  (or, once installed, the switch the Plugins view gives it). The whole card opens its detail. */
+/** One verified or official plugin: its cover art (its logo when it has none), name and
+ *  description, then its tags and its install control (or, once installed, the switch the Plugins
+ *  view gives it). The whole card opens its detail. */
 function MarketPluginCard({ entry, parts }: { entry: CatalogEntry; parts: CatalogPreviewParts }) {
   const name = catalogLabel(entry.name)
 
@@ -29,6 +30,8 @@ function MarketPluginCard({ entry, parts }: { entry: CatalogEntry; parts: Catalo
       <div className="market-plugin-cover">
         {entry.imageUrl ? (
           <CatalogImage className="market-plugin-cover-image" key={entry.imageUrl} src={entry.imageUrl} />
+        ) : entry.logoUrl ? (
+          <CatalogLogo className="size-12 rounded-(--portal-radius-tile)" entry={entry} key={entry.logoUrl} />
         ) : (
           <Codicon name={catalogIcon(entry.category)} />
         )}
@@ -57,22 +60,25 @@ function MarketPluginsSkeleton() {
     <section aria-busy className="market-group" data-market-group="plugins">
       <Skeleton className="market-skeleton-heading" />
       <Skeleton className="market-skeleton-hero" />
-      <div className="market-official">
-        {Array.from({ length: OFFICIAL_SHOWN }, (_, index) => (
-          <Skeleton className="market-skeleton-card" key={index} />
-        ))}
-      </div>
+      {['verified', 'official'].map(tier => (
+        <div className="market-official" key={tier}>
+          {Array.from({ length: TIER_SHOWN }, (_, index) => (
+            <Skeleton className="market-skeleton-card" key={index} />
+          ))}
+        </div>
+      ))}
     </section>
   )
 }
 
 /** The overview's Plugins group: this week's featured picks in the catalog's own hero slider, then
- *  the first official plugins. A search narrows both; with no match the group is not drawn. */
+ *  the first plugins of each tier in the Plugins view's order (verified, then official). A search
+ *  narrows them all; with no match the group is not drawn. */
 export function MarketPlugins({ onShowAll, parts }: { onShowAll: () => void; parts: CatalogPreviewParts }) {
   const { t } = useI18n()
   const copy = t.catalog.team.market
-  const { featured, official } = pluginHighlights(parts.entries)
-  const shown = featured.length > 0 || official.length > 0
+  const { featured, tiers } = pluginHighlights(parts.entries)
+  const shown = featured.length > 0 || tiers.length > 0
 
   useMarketGroup('plugins', shown || parts.loading)
 
@@ -97,24 +103,29 @@ export function MarketPlugins({ onShowAll, parts }: { onShowAll: () => void; par
           <CatalogFeaturedSlider slides={featured.map((entry, index) => parts.card!(entry, index, 'hero'))} />
         </section>
       )}
-      {official.length > 0 && (
-        <section className="market-section">
+      {tiers.map(({ tier, items }) => (
+        <section className="market-section" data-market-tier={tier} key={tier}>
           <MarketSectionHeading
             note={
-              <>
-                {copy.officialBy.before} <BrandMark className="market-nous-mark" /> Nous Research
-                {copy.officialBy.after}
-              </>
+              tier === 'official' ? (
+                <>
+                  {copy.officialBy.before} <BrandMark className="market-nous-mark" /> Nous Research
+                  {copy.officialBy.after}
+                </>
+              ) : (
+                t.catalog.tiers[tier].blurb
+              )
             }
-            title={t.catalog.tiers.official.title}
+            title={t.catalog.tiers[tier].title}
           />
+          {/* One strip per tier; the class keeps the name of its first use. */}
           <div className="market-official">
-            {official.slice(0, OFFICIAL_SHOWN).map(entry => (
+            {items.slice(0, TIER_SHOWN).map(entry => (
               <MarketPluginCard entry={entry} key={entry.id} parts={parts} />
             ))}
           </div>
         </section>
-      )}
+      ))}
     </section>
   )
 }

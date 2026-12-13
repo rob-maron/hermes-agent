@@ -6,7 +6,7 @@ import { useI18n } from '@/i18n'
 import { ChevronLeft, ChevronRight } from '@/lib/icons'
 
 import { TeamCard } from './team-card'
-import type { TeamSkill } from './team-skill'
+import type { TeamMeasure, TeamSkill } from './team-skill'
 
 /** How far one press of previous/next moves the shelf, as a share of what is on screen. */
 const PAGE = 0.75
@@ -17,11 +17,14 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
  *  About three and a third cards show, so the clipped one says there is more; the row fades at an
  *  edge only while cards are hidden behind it. */
 export function TeamPopular({
+  by,
   note,
   skills,
   title
 }: {
-  /** "Top 10 most installed (15+ teammates)". */
+  /** What the shelf is ranked by, and so the count its cards show. */
+  by: TeamMeasure
+  /** "Top 10 most used (15+ teammates)". */
   note: string
   skills: TeamSkill[]
   title: string
@@ -102,7 +105,7 @@ export function TeamPopular({
         ref={track}
       >
         {skills.map((skill, index) => (
-          <TeamCard key={skill.id} rank={index + 1} skill={skill} />
+          <TeamCard key={skill.id} measure={by} rank={index + 1} skill={skill} />
         ))}
       </Reel>
     </section>

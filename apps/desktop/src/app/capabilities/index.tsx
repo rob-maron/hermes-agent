@@ -212,6 +212,7 @@ export function CapabilitiesView({
 
   const {
     market: marketScope,
+    owner: marketOwner,
     secondary: secondaryAction,
     trailing: searchTrailingAction
   } = capabilitiesHeaderActions(presentation, mode, scope, agentControls)
@@ -278,7 +279,7 @@ export function CapabilitiesView({
         installedPending={!skills || skillsFailed}
         installTarget={scope.target}
         key={`skills-${scope.key}`}
-        market={skillsMarket(presentation, overview, query, marketScope, marketNavigation)}
+        market={skillsMarket(presentation, overview, query, { owner: marketOwner, scope: marketScope }, marketNavigation)}
         onDrilldownChange={setCatalogDrilldown}
         onQueryChange={setQuery}
         onRefresh={() => void refreshCapabilities()}
@@ -685,7 +686,7 @@ function capabilitiesHeaderActions(
   mode: CapabilityMode,
   scope: CapabilityScope,
   agentControls: boolean
-): { market?: React.ReactNode; secondary?: React.ReactNode; trailing?: React.ReactNode } {
+): { market?: React.ReactNode; owner?: React.ReactNode; secondary?: React.ReactNode; trailing?: React.ReactNode } {
   if (presentation.headerScope) {
     return { trailing: mode === 'plugins' ? undefined : <CapabilityScopeSelector installs={mode === 'skills'} scope={scope} /> }
   }
@@ -701,9 +702,17 @@ function capabilitiesHeaderActions(
   )
 
   // Hermes Market has no tab row for a second row to sit under: its catalog views place the tools
-  // bar themselves, with the scope at its end.
+  // bar themselves, with the scope at its end. The list of an agent's own skills names the agent
+  // it lists rather than the one installs go to.
   if (presentation.market) {
-    return { market: scopeEl }
+    return {
+      market: scopeEl,
+      owner: (
+        <div className="capability-header-scope" data-slot="capability-scope">
+          <CapabilityScopeSelector quiet scope={scope} />
+        </div>
+      )
+    }
   }
 
   // Passing `secondary` is what mounts the row below the tabs: only Plugins and Skills have tools
@@ -743,14 +752,14 @@ function skillsMarket(
   presentation: CapabilitiesPresentation,
   overview: boolean,
   query: string,
-  scope: React.ReactNode,
+  agents: Pick<SkillsMarket, 'owner' | 'scope'>,
   navigation: ReturnType<typeof useMarketNavigation>
 ): SkillsMarket | undefined {
   if (!presentation.market) {
     return undefined
   }
 
-  return { mode: overview ? 'overview' : 'directory', navigation, query, scope }
+  return { ...agents, mode: overview ? 'overview' : 'directory', navigation, query }
 }
 
 /** An agent editor scrolls as one page, so its capability list sizes to content. */

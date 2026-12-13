@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { fetchCatalog } from './catalog-data'
+import { fetchCatalog, parseCatalog } from './catalog-data'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -135,5 +135,93 @@ describe('catalog download liveness', () => {
     )
     await expect(fetchCatalog('plugins')).rejects.toThrow('Catalog HTTP 503')
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('catalog download through the feed worker', () => {
+  const rows = [
+    { name: 'one', identifier: 'a/one', source: 'github' },
+    { name: 'two', identifier: 'a/two', source: 'github' }
+  ]
+
+  /** Stands in for the feed worker: records what the page sends it, and answers as the test says. */
+  function stubWorker() {
+    const sent: unknown[] = []
+    const made: FakeWorker[] = []
+
+    class FakeWorker {
+      onmessage: ((event: { data: unknown }) => void) | null = null
+      onerror: (() => void) | null = null
+      terminated = false
+
+      constructor() {
+        made.push(this)
+      }
+
+      postMessage(message: unknown) {
+        sent.push(message)
+      }
+
+      terminate() {
+        this.terminated = true
+      }
+    }
+
+    vi.stubGlobal('Worker', FakeWorker)
+
+    return {
+      sent,
+      answer: (data: unknown) => made[0]?.onmessage?.({ data }),
+      fail: () => made[0]?.onerror?.(),
+      terminated: () => made[0]?.terminated
+    }
+  }
+
+  it('lists each slice the worker sends, asks for the next one, and ends the worker', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const feed = stubWorker()
+    const result = fetchCatalog('skills')
+
+    expect(feed.sent).toEqual([
+      { url: 'https://nousresearch.github.io/hermes-agent/docs/api/skills.json', stallMs: 60_000, sliceRows: 1000 }
+    ])
+
+    feed.answer({ type: 'rows', json: JSON.stringify([rows[0]]) })
+    feed.answer({ type: 'rows', json: JSON.stringify([rows[1]]) })
+    expect(feed.sent.slice(1)).toEqual(['next', 'next'])
+    feed.answer({ type: 'done' })
+
+    expect(await result).toEqual(parseCatalog('skills', rows))
+    expect(feed.terminated()).toBe(true)
+    // The page's own thread downloaded nothing.
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it("fails with the worker's download error, without a second download in place", async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const feed = stubWorker()
+    const result = fetchCatalog('plugins').catch(error => error)
+
+    feed.answer({ type: 'error', message: 'Catalog HTTP 503' })
+
+    expect((await result).message).toBe('Catalog HTTP 503')
+    expect(feed.terminated()).toBe(true)
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('downloads in place when the worker cannot start', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(rows)))
+    )
+    const feed = stubWorker()
+    const result = fetchCatalog('skills')
+
+    feed.fail()
+
+    expect(await result).toEqual(parseCatalog('skills', rows))
+    expect(feed.terminated()).toBe(true)
   })
 })

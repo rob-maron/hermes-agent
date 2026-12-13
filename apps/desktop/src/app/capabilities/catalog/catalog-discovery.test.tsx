@@ -33,6 +33,12 @@ describe('multi-category discovery', () => {
     // One official becomes the hero pick; the other keeps the Official shelf.
     expect(sections(renderDiscovery(picked, false))).toEqual(['featured', 'official', 'more'])
   })
+
+  it('shelves verified plugins above official ones', () => {
+    const tiered = [...picked, entry('v1', 'tools', 'verified')]
+
+    expect(sections(renderDiscovery(tiered, false))).toEqual(['featured', 'verified', 'official', 'more'])
+  })
 })
 
 describe('featured slider', () => {

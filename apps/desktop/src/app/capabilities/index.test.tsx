@@ -248,8 +248,8 @@ describe('CapabilitiesView tabs', { timeout: 60_000 }, () => {
     expect((await tabsAt('/connections?tab=messaging', ConnectionsView)).selected).toBe('Messaging')
   })
 
-  // With no team source the Skills directory is the public catalog, under its own name.
-  const skillsDirectory = { heading: 'Community Skills', order: [], selected: undefined, tabs: 0 }
+  // With no team source the Skills directory opens on the agent's own skills.
+  const skillsDirectory = { heading: 'Your skills', order: [], selected: undefined, tabs: 0 }
 
   it('still lands on the view a link names', async () => {
     expect(await marketAt('/capabilities?tab=plugins')).toEqual({ ...overview, selected: 'Plugins' })
@@ -1330,10 +1330,19 @@ describe('Hermes Market header and tools bar', { timeout: 60_000 }, () => {
 
     fireEvent.click(within(pageHeader()!).getByRole('button', { name: 'Skills' }))
 
-    // With no team source the Skills directory is the public catalog: Search, Filters and Sort in
-    // its bar, none of the Plugins-only actions, and a trail back in place of the market's switch.
-    const search = await screen.findByRole('textbox', { name: 'Search skills' })
+    // With no team source the Skills directory opens on the agent's own list, the public catalog a
+    // switch away.
+    const directory = TRANSLATIONS.en.catalog.team.directory
+    const views = await screen.findByRole('group', { name: directory.viewsLabel })
+
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(directory.views.yours)
+    fireEvent.click(within(views).getByRole('button', { name: directory.views.community }))
+
+    // The catalog: Search, Filters and Sort in its bar, none of the Plugins-only actions, and a
+    // trail back in place of the market's switch.
+    await screen.findByRole('button', { name: 'Filters' })
     const bar = toolsBar()!
+    const search = within(bar).getByRole('textbox', { name: 'Search skills' })
 
     expect(bar.contains(search)).toBe(true)
     expect(within(bar).getByRole('button', { name: 'Filters' })).toBeTruthy()

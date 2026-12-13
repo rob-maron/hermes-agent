@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import curation from '../../../../../shared/src/catalog-curation.json'
+
 import { catalogAuthor, fetchCatalog, parseCatalog } from './catalog-data'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -139,6 +141,29 @@ describe('public catalog data', () => {
     expect(http.imageUrl).toBeNull()
   })
 
+  it("marks official and verified plugins with their GitHub owner's avatar, and nothing else", () => {
+    const [[curated, account]] = Object.entries(curation.logos.plugins)
+
+    const [official, verified, hosted, community, elsewhere] = parseCatalog('plugins', [
+      { name: 'official', tier: 'official', repo: 'https://github.com/acme/tools' },
+      { name: 'verified', tier: 'verified', repo: 'https://github.com/acme-labs/plugin' },
+      { name: curated, tier: 'verified', repo: 'https://github.com/someone/plugin' },
+      { name: 'community', tier: 'community', repo: 'https://github.com/someone/plugin' },
+      { name: 'elsewhere', tier: 'verified', repo: 'https://gitlab.com/acme/plugin' }
+    ])
+
+    expect(official.logoUrl).toBe('https://github.com/acme.png?size=96')
+    expect(verified.logoUrl).toBe('https://github.com/acme-labs.png?size=96')
+    // The curation file names the account for a plugin hosted away from its maker's own.
+    expect(hosted.logoUrl).toBe(`https://github.com/${account}.png?size=96`)
+    expect(community.logoUrl).toBeUndefined()
+    expect(elsewhere.logoUrl).toBeUndefined()
+
+    const [skill] = parseCatalog('skills', [{ name: 'skill', source: 'official', repo: 'https://github.com/acme/skills' }])
+
+    expect(skill.logoUrl).toBeUndefined()
+  })
+
   it('rejects a non-catalog response instead of treating an error payload as an empty catalog', () => {
     expect(() => parseCatalog('skills', { error: 'Service unavailable' })).toThrow('Invalid catalog response')
   })
@@ -174,6 +199,7 @@ describe('plugin-served lifecycle', () => {
     const [entry] = parseCatalog('skills', [row({})])
 
     expect(entry.lifecycle).toEqual({
+      installs: null,
       manage: [],
       mine: false,
       publishedAt: null,
@@ -202,6 +228,7 @@ describe('plugin-served lifecycle', () => {
     ])
 
     expect(entry.lifecycle).toEqual({
+      installs: null,
       manage: ['unpublish', 'restore'],
       mine: true,
       publishedAt: 1765000000000,

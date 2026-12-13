@@ -20,6 +20,7 @@ export const jaTeamSkills: TeamSkillsTranslations = {
     viewAllTeam: (organization, count) =>
       `${organization ? `${organization} のスキル` : 'チームスキル'}をすべて表示${count === null ? '' : ` (${count})`}`,
     mostInstalled: organization => (organization ? `${organization} でインストール数 1 位` : 'インストール数 1 位'),
+    mostUsed: organization => (organization ? `${organization} で利用数 1 位` : '利用数 1 位'),
     community: 'コミュニティスキル',
     communityInfo: 'Hermes コミュニティが公開している、人気のオープンなスキルです。',
     viewAllCommunity: 'すべてのコミュニティスキルを表示',
@@ -34,7 +35,7 @@ export const jaTeamSkills: TeamSkillsTranslations = {
   directory: {
     title: 'チームスキル',
     skillsCrumb: 'スキル',
-    views: { community: 'コミュニティ', team: 'チームスキル' },
+    views: { yours: 'あなたのスキル', team: 'チームスキル', community: 'コミュニティ' },
     viewsLabel: 'スキルの提供元',
     subtitle: organization =>
       organization
@@ -62,17 +63,23 @@ export const jaTeamSkills: TeamSkillsTranslations = {
     updates: count => `${count} 件の更新があります`,
     popular: organization => (organization ? `${organization} で人気` : 'チームで人気'),
     popularNote: (limit, threshold) => `インストール数の上位 ${limit} 件 (${threshold})`,
+    popularUsedNote: (limit, threshold) => `利用数の上位 ${limit} 件 (${threshold})`,
     previous: '前へ',
     next: '次へ',
     allSkills: 'すべてのスキル',
     matchingSkills: '一致するスキル',
     skillCount: count => `${count} 件のスキル`,
     sort: label => `並べ替え: ${label}`,
-    sorts: { installed: 'インストール数順', newest: '新しい順' },
+    sorts: { used: '利用数順', installed: 'インストール数順', newest: '新しい順' },
     noMatches: 'このフィルターに一致するスキルはありません。',
     empty: 'チームスキルはまだありません',
     emptyHint: 'チームメイトが共有したスキルがここに表示されます。',
-    loadFailed: 'チームスキルを読み込めませんでした。'
+    loadFailed: 'チームスキルを読み込めませんでした。',
+    yoursSubtitle: 'このエージェントが持っているスキルです。ここで個別にオン・オフを切り替えられます。',
+    browse: 'カテゴリから探す',
+    categoryCount: count => `${count} 件のカテゴリ`,
+    uncategorized: '未分類',
+    elsewhere: count => `ほかのカテゴリの一致 ${count} 件を表示`
   },
   categories: {
     title: 'カテゴリ',

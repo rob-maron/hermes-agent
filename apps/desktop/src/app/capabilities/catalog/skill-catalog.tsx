@@ -60,14 +60,22 @@ interface SkillCatalogProps {
   /** Hermes Market (redesign) frames the catalog itself: its overview and its Skills directory draw
    *  the team's skills on their own and the public catalog through `browser`. */
   frame?: (parts: SkillCatalogFrame) => ReactNode
+  /** A framed catalog also hands its frame the agent's own list (`SkillCatalogFrame.yours`), which
+   *  carries the controls an agent's list has: these stand in for the catalog's there. */
+  ownList?: Pick<SkillCatalogProps, 'actions' | 'renderInstalledAction' | 'renderToggle'>
 }
 
 /** What a page that frames the catalog is handed. */
 export interface SkillCatalogFrame {
   /** The public catalog's browser, wired as this catalog wires it, without the sources' rows. */
   browser: ReactNode
+  /** The agent's own skills as its settings list them (what it has from the sources included),
+   *  each with its switch. */
+  yours: ReactNode
   /** The offered plugin-served sources. */
   sources: CatalogSource[]
+  /** No bootstrap has answered yet, so `sources` is not known to be empty. */
+  sourcesPending: boolean
   /** Every row the sources serve, joined with what this agent has installed from them. Not live
    *  rows are included where the source and the viewer's role allow. */
   teamEntries: CatalogEntry[]
@@ -290,7 +298,8 @@ function ScopedSkillCatalog({
   renderToggle,
   view,
   onViewChange,
-  frame
+  frame,
+  ownList
 }: SkillCatalogProps) {
   const { t } = useI18n()
   const h = t.skills.hub
@@ -417,7 +426,6 @@ function ScopedSkillCatalog({
   // A sources view whose sources were all retired falls back to the catalog.
   const shownView = view === 'sources' && !offered.label ? 'discover' : view
   const entries = supplementalEntries(catalog, ...providers.entries)
-  const feed = browserFeed(framed, catalog, entries, providerSources, providers.sourceMore)
   const sourceNotices = (
     <ProviderNotices catalog={providers} check={check} onRefresh={() => void refreshSources()} sources={providerSources} />
   )
@@ -426,14 +434,21 @@ function ScopedSkillCatalog({
     <ProviderReviewDialog controller={providerAction} key={`${providerAction.state!.identifier}:${providerAction.state!.action}`} profile={profile} target={installTarget} />
   )
 
-  const browser = (
+  // The catalog's browser. `own` is a framed catalog's second one: the agent's own list, which
+  // lists what it has from the sources too, in the page frame, with its own controls.
+  const renderBrowser = (own: boolean) => {
+    const feed = browserFeed(framed && !own, catalog, entries, providerSources, providers.sourceMore)
+    const ownAction = own ? ownList?.renderInstalledAction : renderInstalledAction
+    const toggleOf = own ? ownList?.renderToggle : renderToggle
+
+    return (
     <CatalogBrowser
-      actions={actions}
-      agentLayout={agentLayout}
+      actions={own ? ownList?.actions : actions}
+      agentLayout={own || agentLayout}
       detailSuppressed={reviewing}
       drilldownActive={drilldownActive}
       installedEntries={feed.entries}
-      installedOnly={installedOnly}
+      installedOnly={own || installedOnly}
       installedPending={installedPending || identityPending}
       isInstalled={catalog.isInstalled}
       isInstalling={entry => installing.has(installIdentifier(entry) ?? '')}
@@ -462,7 +477,7 @@ function ScopedSkillCatalog({
       onInstall={install}
       onlySources={shownView === 'sources' ? offered.ids : undefined}
       onQueryChange={onQueryChange}
-      pageFrame={pageFrame}
+      pageFrame={own || pageFrame}
       query={query}
       renderDetailPane={entry => {
         const skill = catalog.skillsById.get(entry.id)
@@ -471,7 +486,7 @@ function ScopedSkillCatalog({
       }}
       renderInstalledAction={(entry, surface) => {
         const skill = catalog.skillsById.get(entry.id)
-        const toggle = skill?.provider ? renderToggle?.(skill) : null
+        const toggle = skill?.provider ? toggleOf?.(skill) : null
 
         if (entry.provider) {
           return <ProviderEntryActions controller={providerAction} entry={entry} surface={surface} target={installTarget} toggle={toggle} />
@@ -482,10 +497,10 @@ function ScopedSkillCatalog({
         // A managed skill whose source is not registered yet (or any more) still switches on and off.
         if (skill.provider) { return toggle || null }
 
-        const own = renderInstalledAction ? renderInstalledAction(skill, surface) : null
+        const action = ownAction ? ownAction(skill, surface) : null
 
         // The agent's own skills (the editable ones: not built in, not from a catalog) can be offered to a source that takes shares.
-        if (!sharing.length || !isEditableProvenance(skill.provenance)) { return own }
+        if (!sharing.length || !isEditableProvenance(skill.provenance)) { return action }
 
         return (
           <span className="inline-flex items-center gap-2">
@@ -500,7 +515,7 @@ function ScopedSkillCatalog({
                 {t.catalog.provider.shareTo(source.label)}
               </Button>
             ))}
-            {own}
+            {action}
           </span>
         )
       }}
@@ -518,7 +533,10 @@ function ScopedSkillCatalog({
       sourceMore={feed.sourceMore}
       sources={feed.sources}
     />
-  )
+    )
+  }
+
+  const browser = renderBrowser(false)
 
   if (frame) {
     return (
@@ -534,7 +552,9 @@ function ScopedSkillCatalog({
           refreshSources: () => void refreshSources(),
           shareable: sharing.length ? shareableSkills(skills) : NO_SKILLS,
           sources: providerSources,
-          teamEntries: teamRows(entries)
+          sourcesPending: officialPending && providerSources.length === 0,
+          teamEntries: teamRows(entries),
+          yours: renderBrowser(true)
         })}
       </>
     )

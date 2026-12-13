@@ -21,6 +21,7 @@ export const enTeamSkills: TeamSkillsTranslations = {
     viewAllTeam: (organization, count) =>
       `View all ${organization ? `${organization} skills` : 'Team Skills'}${count === null ? '' : ` (${count})`}`,
     mostInstalled: organization => (organization ? `#1 Most installed at ${organization}` : '#1 Most installed'),
+    mostUsed: organization => (organization ? `#1 Most used at ${organization}` : '#1 Most used'),
     community: 'Community Skills',
     communityInfo: 'Popular open skills published by the Hermes community.',
     viewAllCommunity: 'View all community skills',
@@ -35,7 +36,7 @@ export const enTeamSkills: TeamSkillsTranslations = {
   directory: {
     title: 'Team Skills',
     skillsCrumb: 'Skills',
-    views: { community: 'Community', team: 'Team Skills' },
+    views: { yours: 'Your skills', team: 'Team Skills', community: 'Community' },
     viewsLabel: 'Skills from',
     subtitle: organization =>
       organization
@@ -63,17 +64,23 @@ export const enTeamSkills: TeamSkillsTranslations = {
     updates: count => plural(count, 'update available', 'updates available'),
     popular: organization => (organization ? `Popular at ${organization}` : 'Popular with your team'),
     popularNote: (limit, threshold) => `Top ${limit} most installed (${threshold})`,
+    popularUsedNote: (limit, threshold) => `Top ${limit} most used (${threshold})`,
     previous: 'Previous',
     next: 'Next',
     allSkills: 'All skills',
     matchingSkills: 'Matching skills',
     skillCount: count => plural(count, 'skill', 'skills'),
     sort: label => `Sort: ${label}`,
-    sorts: { installed: 'Most installed', newest: 'Newest' },
+    sorts: { used: 'Most used', installed: 'Most installed', newest: 'Newest' },
     noMatches: 'No skills match those filters.',
     empty: 'No Team Skills yet',
     emptyHint: 'Skills your teammates share will show up here.',
-    loadFailed: 'Team Skills could not be loaded.'
+    loadFailed: 'Team Skills could not be loaded.',
+    yoursSubtitle: 'The skills this agent has. Switch each one on or off here.',
+    browse: 'Browse by category',
+    categoryCount: count => plural(count, 'category', 'categories'),
+    uncategorized: 'Uncategorized',
+    elsewhere: count => `Show ${plural(count, 'match', 'matches')} in other categories`
   },
   categories: {
     title: 'Categories',

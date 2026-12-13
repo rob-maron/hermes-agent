@@ -323,6 +323,13 @@ so the Desktop catalog and the docs site never fetch from third-party hosts;
 pin the raw URL to the entry's commit and the picture is as immutable as the
 code.
 
+The Desktop catalog also shows a small logo beside the name of an `official` or
+`verified` entry: the avatar of the GitHub account that owns `repo`
+(`https://github.com/<owner>.png`). Nothing in the entry sets it. An entry
+hosted away from its maker's own account is pointed at the right account in
+`apps/shared/src/catalog-curation.json` (`logos.plugins`: plugin name to GitHub
+account). `community` entries get no logo.
+
 Every entry gets a page on the Hermes Marketplace at
 `https://hermes-agent.nousresearch.com/marketplace/<name>`, built from these files. Catalog clients can display `screenshots`
 and the README (from `subdir` if set, else the repo root) **at the pinned sha**. README rendering supports GitHub and

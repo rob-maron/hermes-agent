@@ -10,17 +10,21 @@ import { Check } from '@/lib/icons'
 
 import { TEAM_CATEGORY_ICON, type TeamCategory } from './team-categories'
 import { useTeamSkillsView } from './team-context'
-import type { TeamSkill } from './team-skill'
+import type { TeamMeasure, TeamSkill } from './team-skill'
 
-/** How many use the skill, worded by what the source counts ("12 teammates", "12 installs"); null
- *  when the source sends no count. A count whose unit is unsaid reads as installs, which is what
- *  an older source counts. */
-export function teamUsage(skill: TeamSkill, copy: TeamSkillsTranslations['usage']): string | null {
-  if (skill.usage === null) {
-    return null
+/** The count a skill shows, worded by what it counts ("12 teammates", "12 installs"): how many
+ *  used it where `measure` asks for use and the source shows it, else how many installed it; null
+ *  with neither. A page ranked by installs asks for installs, so its counts explain its order. */
+export function teamUsage(
+  skill: TeamSkill,
+  copy: TeamSkillsTranslations['usage'],
+  measure: TeamMeasure = 'used'
+): string | null {
+  if (measure === 'used' && skill.used !== null) {
+    return copy.members(skill.used)
   }
 
-  return skill.usageUnit === 'members' ? copy.members(skill.usage) : copy.installs(skill.usage)
+  return skill.installs === null ? null : copy.installs(skill.installs)
 }
 
 /** The square badge that stands for a skill's category (a generic glyph when it has none). */

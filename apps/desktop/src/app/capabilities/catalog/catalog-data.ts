@@ -5,7 +5,10 @@ import { CATALOG_ORIGIN } from '@/lib/plugin-catalog'
 import { queryClient } from '@/lib/query-client'
 import type { CatalogManagedInstallation, CatalogProvider } from '@/types/skill-catalog'
 
-import { curatedFeaturedRank, curationOwnsArtwork, officialCatalogArtwork } from './catalog-curation'
+import { curatedFeaturedRank, curationOwnsArtwork, officialCatalogArtwork, pluginLogoUrl } from './catalog-curation'
+import { downloadCatalog } from './catalog-download'
+import type { CatalogFeedMessage, CatalogFeedNext, CatalogFeedRequest } from './catalog-feed.worker'
+import CatalogFeedWorker from './catalog-feed.worker?worker&inline'
 import { type CatalogLifecycle, catalogLifecycle } from './catalog-lifecycle'
 
 export type CatalogKind = 'skills' | 'plugins'
@@ -46,6 +49,8 @@ export interface CatalogEntry {
   docsUrl: string | null
   /** Catalog-provided media, restricted to the same GitHub hosts as the website. */
   imageUrl: string | null
+  /** An official or verified plugin's mark: its GitHub owner's avatar (see `pluginLogoUrl`). */
+  logoUrl?: string
   screenshots?: string[]
   addedAt?: string
   /** Installed skill the user locked against agent edits. */
@@ -76,6 +81,9 @@ export interface CatalogEntry {
 const CATALOG_BASE = 'https://nousresearch.github.io/hermes-agent/docs/api'
 /** A download with no new bytes for this long is aborted (inactivity, not total time). */
 const CATALOG_STALL_MS = 60_000
+/** Rows per message from the feed worker: a slice is parsed and listed in a few milliseconds, so
+ *  the window keeps answering input while a ~100k-row snapshot arrives. */
+const FEED_SLICE_ROWS = 1000
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter(v => typeof v === 'string') : [])
 
@@ -168,6 +176,8 @@ function catalogLinks(kind: CatalogKind, row: any, rawName: string, source: stri
     docsUrl:
       webUrl(row.docsUrl) || (text(row.docsPath) ? `${CATALOG_ORIGIN}/docs/user-guide/skills/${text(row.docsPath)}` : null),
     imageUrl: curationOwnsArtwork(kind, row) ? officialCatalogArtwork(kind, row) : catalogImageUrl(row.image),
+    // For plugins `source` is the tier.
+    logoUrl: kind === 'plugins' ? pluginLogoUrl(rawName, source, text(row.repo)) : undefined,
     screenshots:
       kind === 'plugins'
         ? strings(row.screenshots)
@@ -266,6 +276,17 @@ function catalogEntry(kind: CatalogKind, row: any): CatalogEntry {
   }
 }
 
+/** Lists one run of feed rows. A later row with an id already listed replaces the earlier one. */
+function addCatalogRows(kind: CatalogKind, entries: Map<string, CatalogEntry>, rows: unknown[]) {
+  for (const row of rows) {
+    if (row && typeof row === 'object' && text((row as { name?: unknown }).name)) {
+      const entry = catalogEntry(kind, row)
+
+      entries.set(entry.id, entry)
+    }
+  }
+}
+
 export function parseCatalog(kind: CatalogKind, data: unknown): CatalogEntry[] {
   if (!Array.isArray(data)) {
     throw new Error('Invalid catalog response')
@@ -273,84 +294,77 @@ export function parseCatalog(kind: CatalogKind, data: unknown): CatalogEntry[] {
 
   const entries = new Map<string, CatalogEntry>()
 
-  for (const row of data) {
-    if (row && typeof row === 'object' && text(row.name)) {
-      const entry = catalogEntry(kind, row)
-
-      entries.set(entry.id, entry)
-    }
-  }
+  addCatalogRows(kind, entries, data)
 
   return [...entries.values()]
 }
 
-export async function fetchCatalog(kind: CatalogKind): Promise<CatalogEntry[]> {
-  // Bound inactivity, not total transfer time: a large skills snapshot can
-  // take minutes on a healthy slow connection. Headers and each body chunk
-  // get the same deadline; an actually stalled download still terminates.
-  const controller = new AbortController()
-  let timer: ReturnType<typeof setTimeout> | undefined
+/** Rejects `fetchCatalogOffThread` when the worker itself never ran (its script did not load, or
+ *  the page may not start one); `fetchCatalog` then downloads in place. */
+const FEED_WORKER_UNAVAILABLE = new Error('Catalog feed worker unavailable')
 
-  const armDeadline = () => {
-    clearTimeout(timer)
-    timer = setTimeout(() => controller.abort(), CATALOG_STALL_MS)
-  }
-
-  armDeadline()
-
-  try {
-    // Same published snapshots as the docs galleries; no per-entry fan-out.
-    const response = await fetch(`${CATALOG_BASE}/${kind}.json`, {
-      credentials: 'omit',
-      signal: controller.signal
-    })
-
-    if (!response.ok) {
-      throw new Error(`Catalog HTTP ${response.status}`)
-    }
-
-    if (!response.body) {
-      return parseCatalog(kind, await response.json())
-    }
-
-    const reader = response.body.getReader()
-    const decoder = new TextDecoder()
-    const chunks: string[] = []
-    armDeadline()
+/** The snapshot through the feed worker: downloaded and parsed off the page's thread, then listed
+ *  here one slice per message, each its own short task, with the next slice asked for only once
+ *  this one is listed. The worker ends with the download, and its memory with it. */
+function fetchCatalogOffThread(kind: CatalogKind, url: string): Promise<CatalogEntry[]> {
+  return new Promise((resolve, reject) => {
+    let worker: Worker
 
     try {
-      while (true) {
-        const { done, value } = await reader.read()
+      worker = new CatalogFeedWorker()
+    } catch {
+      reject(FEED_WORKER_UNAVAILABLE)
 
-        if (done) {
-          break
-        }
+      return
+    }
 
-        if (value.byteLength > 0) {
-          armDeadline()
-        }
+    const entries = new Map<string, CatalogEntry>()
 
-        chunks.push(decoder.decode(value, { stream: true }))
+    worker.onmessage = ({ data }: MessageEvent<CatalogFeedMessage>) => {
+      if (data.type === 'rows') {
+        addCatalogRows(kind, entries, JSON.parse(data.json) as unknown[])
+        worker.postMessage('next' satisfies CatalogFeedNext)
+
+        return
       }
-    } finally {
-      reader.releaseLock()
+
+      worker.terminate()
+
+      if (data.type === 'done') {
+        resolve([...entries.values()])
+      } else {
+        reject(new Error(data.message))
+      }
     }
 
-    clearTimeout(timer)
-    chunks.push(decoder.decode())
-
-    return parseCatalog(kind, JSON.parse(chunks.join('')))
-  } catch (error) {
-    // Chromium can turn our abort into "The user aborted a request." The
-    // controller, not that browser-dependent exception name, owns the cause.
-    if (controller.signal.aborted) {
-      throw new Error(`Catalog download timed out after ${CATALOG_STALL_MS / 1000} seconds without progress. Please try again.`)
+    // The worker reports every failure of the download as a message, so an error event is a
+    // worker that did not start.
+    worker.onerror = () => {
+      worker.terminate()
+      reject(FEED_WORKER_UNAVAILABLE)
     }
 
-    throw error
-  } finally {
-    clearTimeout(timer)
+    worker.postMessage({ url, stallMs: CATALOG_STALL_MS, sliceRows: FEED_SLICE_ROWS } satisfies CatalogFeedRequest)
+  })
+}
+
+/** One published snapshot as catalog entries. The download and the parse of the whole text run in
+ *  a worker (`catalog-feed.worker.ts`), so the window never freezes on a ~70 MB feed; without a
+ *  worker (tests, or a page that cannot start one) the same download runs in place. */
+export async function fetchCatalog(kind: CatalogKind): Promise<CatalogEntry[]> {
+  const url = `${CATALOG_BASE}/${kind}.json`
+
+  if (typeof Worker === 'function') {
+    try {
+      return await fetchCatalogOffThread(kind, url)
+    } catch (error) {
+      if (error !== FEED_WORKER_UNAVAILABLE) {
+        throw error
+      }
+    }
   }
+
+  return parseCatalog(kind, await downloadCatalog(url, CATALOG_STALL_MS))
 }
 
 const catalogQuery = (kind: CatalogKind) =>

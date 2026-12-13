@@ -227,13 +227,30 @@ describe('HADESK-420: Hermes Market skill detail lock toggle and Edit visibility
     await waitFor(() => expect(card.querySelector('[data-slot="skill-locked-indicator"]')).toBeNull())
   })
 
-  it("has no on/off switches in Hermes Market's Skills: an agent's skills are switched in its settings", async () => {
-    await renderMarketSkills({}, '/capabilities?tab=skills')
+  it("has no on/off switches in Hermes Market's catalog: an agent's skills are switched in its own list", async () => {
+    await renderMarketSkills()
 
-    // With no team source the Skills directory is the public catalog, the agent's skills among its cards.
+    // The public catalog, the agent's skills among its cards.
     await screen.findByRole('button', { name: 'path-simulation' })
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TRANSLATIONS.en.catalog.team.market.community)
     expect(screen.queryByRole('switch')).toBeNull()
+  })
+
+  it("opens Hermes Market's Skills on the agent's own skills, each with its switch, where there is no team", async () => {
+    await renderMarketSkills({}, '/capabilities?tab=skills')
+
+    const directory = TRANSLATIONS.en.catalog.team.directory
+
+    await screen.findByRole('switch', { name: 'path-simulation' })
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(directory.views.yours)
+
+    // No team source: the switch offers the agent's own skills and the public catalog, no Team Skills.
+    const views = within(screen.getByRole('group', { name: directory.viewsLabel })).getAllByRole('button')
+
+    expect(views.map(view => [view.textContent, view.getAttribute('aria-pressed')])).toEqual([
+      [directory.views.yours, 'true'],
+      [directory.views.community, 'false']
+    ])
   })
 
   it('offers the working lock toggle for bundled skills on Hermes Market too', async () => {

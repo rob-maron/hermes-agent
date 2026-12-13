@@ -23,6 +23,7 @@ export const esTeamSkills: TeamSkillsTranslations = {
       `Ver todas las ${organization ? `skills de ${organization}` : 'skills del equipo'}${count === null ? '' : ` (${count})`}`,
     mostInstalled: organization =>
       organization ? `N.º 1 en instalaciones en ${organization}` : 'N.º 1 en instalaciones',
+    mostUsed: organization => (organization ? `N.º 1 en uso en ${organization}` : 'N.º 1 en uso'),
     community: 'Skills de la comunidad',
     communityInfo: 'Skills abiertas y populares publicadas por la comunidad de Hermes.',
     viewAllCommunity: 'Ver todas las skills de la comunidad',
@@ -37,7 +38,7 @@ export const esTeamSkills: TeamSkillsTranslations = {
   directory: {
     title: 'Skills del equipo',
     skillsCrumb: 'Skills',
-    views: { community: 'Comunidad', team: 'Skills del equipo' },
+    views: { yours: 'Tus skills', team: 'Skills del equipo', community: 'Comunidad' },
     viewsLabel: 'Skills de',
     subtitle: organization =>
       organization
@@ -65,17 +66,23 @@ export const esTeamSkills: TeamSkillsTranslations = {
     updates: count => plural(count, 'actualización disponible', 'actualizaciones disponibles'),
     popular: organization => (organization ? `Populares en ${organization}` : 'Populares en tu equipo'),
     popularNote: (limit, threshold) => `Las ${limit} más instaladas (${threshold})`,
+    popularUsedNote: (limit, threshold) => `Las ${limit} más usadas (${threshold})`,
     previous: 'Anterior',
     next: 'Siguiente',
     allSkills: 'Todas las skills',
     matchingSkills: 'Skills que coinciden',
     skillCount: count => plural(count, 'skill', 'skills'),
     sort: label => `Orden: ${label}`,
-    sorts: { installed: 'Más instaladas', newest: 'Más recientes' },
+    sorts: { used: 'Más usadas', installed: 'Más instaladas', newest: 'Más recientes' },
     noMatches: 'Ninguna skill coincide con esos filtros.',
     empty: 'Aún no hay skills del equipo',
     emptyHint: 'Las skills que compartan tus compañeros aparecerán aquí.',
-    loadFailed: 'No se pudieron cargar las skills del equipo.'
+    loadFailed: 'No se pudieron cargar las skills del equipo.',
+    yoursSubtitle: 'Las skills que tiene este agente. Activa o desactiva cada una aquí.',
+    browse: 'Explorar por categoría',
+    categoryCount: count => plural(count, 'categoría', 'categorías'),
+    uncategorized: 'Sin categoría',
+    elsewhere: count => `Ver ${plural(count, 'resultado', 'resultados')} en otras categorías`
   },
   categories: {
     title: 'Categorías',

@@ -72,8 +72,9 @@ async function openLoadedMarketSkillDialog(page: Page) {
 }
 
 async function openMarketSkillDialog(page: Page) {
+  // The public catalog's card: with no view named the directory opens on the agent's own list.
   await page.evaluate(() => {
-    window.location.hash = '#/capabilities?tab=skills'
+    window.location.hash = '#/capabilities?tab=skills&view=discover'
   })
 
   return openLoadedMarketSkillDialog(page)

@@ -20,6 +20,7 @@ export const zhHantTeamSkills: TeamSkillsTranslations = {
     viewAllTeam: (organization, count) =>
       `檢視全部${organization ? ` ${organization} 技能` : '團隊技能'}${count === null ? '' : `（${count}）`}`,
     mostInstalled: organization => (organization ? `${organization} 安裝量第 1 名` : '安裝量第 1 名'),
+    mostUsed: organization => (organization ? `${organization} 使用量第 1 名` : '使用量第 1 名'),
     community: '社群技能',
     communityInfo: 'Hermes 社群發布的熱門開放技能。',
     viewAllCommunity: '檢視全部社群技能',
@@ -34,7 +35,7 @@ export const zhHantTeamSkills: TeamSkillsTranslations = {
   directory: {
     title: '團隊技能',
     skillsCrumb: '技能',
-    views: { community: '社群', team: '團隊技能' },
+    views: { yours: '你的技能', team: '團隊技能', community: '社群' },
     viewsLabel: '技能來源',
     subtitle: organization =>
       organization ? `${organization} 的同事分享的即用型技能。` : '你的同事分享的即用型技能。',
@@ -60,17 +61,23 @@ export const zhHantTeamSkills: TeamSkillsTranslations = {
     updates: count => `${count} 項可用更新`,
     popular: organization => (organization ? `${organization} 熱門` : '團隊熱門'),
     popularNote: (limit, threshold) => `安裝量前 ${limit} 名（${threshold}）`,
+    popularUsedNote: (limit, threshold) => `使用量前 ${limit} 名（${threshold}）`,
     previous: '上一頁',
     next: '下一頁',
     allSkills: '全部技能',
     matchingSkills: '符合的技能',
     skillCount: count => `${count} 項技能`,
     sort: label => `排序：${label}`,
-    sorts: { installed: '安裝最多', newest: '最新' },
+    sorts: { used: '使用最多', installed: '安裝最多', newest: '最新' },
     noMatches: '沒有符合這些篩選條件的技能。',
     empty: '還沒有團隊技能',
     emptyHint: '同事分享的技能會顯示在這裡。',
-    loadFailed: '無法載入團隊技能。'
+    loadFailed: '無法載入團隊技能。',
+    yoursSubtitle: '這個智慧體擁有的技能。可在這裡逐一開啟或關閉。',
+    browse: '依分類瀏覽',
+    categoryCount: count => `${count} 個分類`,
+    uncategorized: '未分類',
+    elsewhere: count => `顯示其他分類中的 ${count} 項符合結果`
   },
   categories: {
     title: '分類',

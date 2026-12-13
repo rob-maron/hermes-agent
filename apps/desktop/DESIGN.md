@@ -539,27 +539,37 @@ agent's Plugins page is its installed plugins and nothing else, like a phone's l
 apps: each row has its switch, and Uninstall where the plugin can be removed (not bundled or
 package-installed ones); it neither lists nor fetches the library, and one link in its banner goes
 to Hermes Market > Plugins, where installing lives. An agent's Skills page keeps its "not added"
-section, and is the only place a skill is switched on or off: the market installs and removes, it
-does not switch.
+section. A skill is switched on or off in an agent's own list, on that page or in Hermes Market's
+"Your skills" view: the market's catalog views install and remove, they do not switch.
 
 Hermes Market's three views (`app/capabilities/market/`, `app/capabilities/team/`; the contract is
 under "Hermes Market and Team Skills" below):
 
-- **All** is one page, Plugins then Skills under one hairline: Featured and the first Official
-  plugins, then the team's three most installed skills and the first community skills. Each group
+- **All** is one page, Plugins then Skills under one hairline: Featured, then the first Verified
+  and the first Official plugins (a card with no cover art shows its logo there), then the team's
+  three top skills (most used, else most installed) and the first community skills. Each group
   links to its full view. The Team Skills block is absent when no team source is offered.
 - **Plugins** is the full plugin catalog, with its tools (Filters, Sort, Install from Git, the
   agent installs go to) in one bar under the header. Its description keeps the hand-off to Agent
-  settings, where a plugin's switches are.
-- **Skills** is the skills directory, under its own header ("Hermes Market › Skills"): the team's
-  skills (**Team Skills**, the default while a team source is offered) or the public catalog
-  (**Community Skills**), a Community | Team Skills switch between them. With no team source there is
-  no switch and the page is the public catalog. A team skill opens in a sheet; everything else
-  keeps the catalog's dialog.
+  settings, where a plugin's switches are. Under Featured, the Verified shelf comes before the
+  Official one. An official or verified plugin carries a logo left of
+  its name, on the card and in the detail sheet: the square identity chip (`AvatarChip`; 24px on a
+  card, 36px on the hero, 40px in the detail) around the GitHub avatar of the repo's owner, or of
+  the account `catalog-curation.json` names for it (`pluginLogoUrl`). Community plugins carry none.
+- **Skills** is the skills directory, under its own header ("Hermes Market › Skills"), with one
+  switch in the trail's row: Your skills | Team Skills | Community, in that order. **Your skills**
+  is the chosen agent's own list (what it wrote or learned, what it installed from each source,
+  what is built in), each row with its on/off switch and, where a team source takes shares, a
+  share button on the agent's own skills. **Team Skills** is the team's directory and
+  **Community** the public catalog. The page opens on Team Skills while a team source is offered;
+  with none the switch has no Team Skills option and the page opens on Your skills. Until the
+  sources have answered, the page draws its head and a skeleton rather than guess a view. A team
+  skill opens in a sheet; everything else keeps the catalog's dialog.
 
 The URL names only what differs from the defaults: `?tab=plugins`, `?tab=skills`, and
-`&view=discover` for Community. The user-facing name of a team source is always **Team Skills**;
-"Collective Wisdom" is an internal name and never reaches the interface.
+`&view=yours` or `&view=discover` for a view other than the team's. The user-facing name of a team
+source is always **Team Skills**; "Collective Wisdom" is an internal name and never reaches the
+interface.
 
 Usage collection belongs to a consenting connection/profile, not merely the
 foreground UI. Changing scope revokes the old metrics binding immediately;
@@ -1510,15 +1520,51 @@ canvas draws Ascend (a pale engraving on the light ground, `portal-artwork.css`)
 from that ground. A custom skin paints no artwork there, as on the window. A group
 with nothing to show is not drawn, and the hairline appears only between two drawn groups.
 
-**Directory (Team Skills).** One toolbar row: search, then All | Installed | Not installed for
-members and a status menu for admins (install states, then "Retired" for skills that are not
-live), then the category popover (a find field, grouped checkboxes with counts, "Show N skills",
-Clear). Applied filters repeat as removable chips. "Needs your attention" counts updates.
-"Popular" is a `Reel` of ranked cards, shown only with no filter on and at least three live skills
-at the threshold. Cards are flat: category badge and label, name, two-line description, a hairline,
-the byline with the usage count, and one action (Install, Installed, Update, or a quiet status
-pill). The whole card opens the sheet. Empty, loading and failed states are `EmptyState`,
-`Skeleton` and the catalog's alert.
+**Directory (Team Skills).** Categories come first. The directory opens on "Browse by category":
+a grid of tiles, "All skills" first, then one per category the team's skills carry (the ten areas
+in their own order, any other category by name), then "Uncategorized" for the skills with none. A
+tile is a card pressed as a whole: the category's badge, its name over how many skills it holds,
+and a chevron; it names no skill, since the page it opens lists them. Three tiles to a row, fewer
+once a tile would be too narrow for its name. A tile opens that category's page: the trail gains a step
+("Hermes Market › Skills › Engineering", where Skills returns to the tiles), the title is the
+category's name, and the page is that category's cards, in the team's order as on every page that
+lists skills.
+
+A page lists by "Most used" where the source shows how many teammates used any skill lately, and
+by "Most installed" where it shows none (a small team, whose every count of use is kept back, or
+an older source). The Sort menu offers the other and "Newest"; "Most used" is not on it where
+there is no use to rank by. Under either, live skills come before the ones that are not and the
+team's Recommended picks before the rest, and "Most used" lists the skills with a count of use
+first, then the rest by installs. A card's count is the one its page is ranked by ("12 teammates"
+under Most used, "30 installs" under Most installed, and installs wherever a skill's use is not
+shown), so the numbers explain the order. The Popular shelf and the market's spotlight rank the
+same way, by use where enough skills show enough of it and else by installs, and are worded by
+which ("Top 10 most used", "#1 Most installed at Acme").
+
+One toolbar row sits above both: search, then All | Installed | Not installed for members and a
+status menu for admins (install states, then "Retired" for skills that are not live). On the tiles
+a search or a status looks through every category and replaces the tiles with the matches; on a
+category's page it looks through that category alone, and an empty result offers the matches in
+the other categories. Opening a page clears the search and the status and keeps the sort. "Needs
+your attention" counts updates.
+
+The "All skills" page is the whole directory on one page, and is also what the directory is when
+no skill carries a category (there are then no tiles): the category popover joins the toolbar (a
+find field, grouped checkboxes with counts, "Show N skills", Clear), applied filters repeat as
+removable chips, and "Popular" is a `Reel` of ranked cards, shown only with no filter on and at
+least three live skills at the threshold.
+
+Cards are flat: the name (a Popular card's rank opposite it), a two-line description, a row of
+tags, a hairline, the byline with the usage count, and one action (Install, Installed, Update, or
+a quiet status pill). The tags are the team's Recommended mark, then the category as one muted
+`Badge`; they wrap in a narrow card, and a card with neither has no row. The name leads because a
+card is read inside its category: on a category's own page the heading already names it, so its
+cards leave the category off, and it shows only where a page lists skills from several (the "All
+skills" page, Popular, a search from the tiles). The whole card opens the sheet. Cards sit three to
+a row, two once the directory is 820px wide or less and one at 520px or less, and the Popular
+shelf's cards widen in step; the directory is its own size container, so this follows the width it
+is given (a narrow window, a split tile) rather than the window's. Empty, loading and failed states are `EmptyState`, `Skeleton` and the
+catalog's alert.
 
 **Sheet.** `components/ui/sheet` at the routines sheet's width, with its own motion. Header: an
 initials tile, the name, a status `Badge`, the byline. A not-live skill opens with an `Alert`
@@ -1538,13 +1584,14 @@ case and installs in one click with a single agent. Each agent's state is read f
 profile; one the source does not serve, or that holds its own copy of the skill, is a disabled row
 with the reason. Saving installs and uninstalls per agent and reports each failure by agent.
 
-**Data rules.** The surfaces draw only what the source sends (`types/skill-catalog.ts`): the count
-is worded "teammates" or "installs" by `usage_unit` and left out when there is none; a category is
+**Data rules.** The surfaces draw only what the source sends (`types/skill-catalog.ts`): a row's
+`usage` counts teammates or installs by its `usage_unit`, `installs` is its install count beside a
+count of use, and a skill with neither shows no count; a category is
 drawn when the row has one, mapped to one of the ten areas when its slug plainly names it and
 shown in its own words under "Other" otherwise, and the category control is absent while no loaded
 skill has one; the organization chip appears once the source names the organization. The team's
-Recommended pick keeps its `CatalogRecommendedBadge` (top right of a card's category row, beside
-the status badge in the sheet) and lists first under "Most installed".
+Recommended pick keeps its `CatalogRecommendedBadge` (leading a card's tags, beside the status
+badge in the sheet) and lists first under "Most used" and "Most installed".
 
 ### Discovery: splashes and the notifications tray (`app/discovery/`)
 

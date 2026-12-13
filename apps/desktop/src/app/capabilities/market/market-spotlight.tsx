@@ -67,6 +67,8 @@ function SpotlightCard({
   const copy = t.catalog.team
   const view = useTeamSkillsView()
   const usage = teamUsage(skill, copy.usage)
+  // The lead is ranked by use wherever it shows a count of it (see `spotlightSkills`).
+  const first = skill.used === null ? copy.market.mostInstalled : copy.market.mostUsed
   const category = skill.category ? teamCategoryLabel(skill.category, copy.categories.areas) : null
   const { sharedBy, sharedByYou } = t.catalog.provider
   const shared = skill.mine ? sharedByYou : skill.author ? sharedBy(skill.author) : null
@@ -88,8 +90,8 @@ function SpotlightCard({
       {lead ? (
         <>
           <header className="market-spotlight-head">
-            {/* "#1 Most installed" is a claim about a count: without one the pill is not drawn. */}
-            {usage && <Badge variant="default">{[copy.market.mostInstalled(organization), usage].join(' · ')}</Badge>}
+            {/* "#1 Most used" is a claim about a count, and says which: without one the pill is not drawn. */}
+            {usage && <Badge variant="default">{[first(organization), usage].join(' · ')}</Badge>}
             <span className="market-spotlight-marks">
               <CatalogRecommendedBadge entry={skill.entry} />
             </span>

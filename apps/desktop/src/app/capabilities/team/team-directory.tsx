@@ -1,6 +1,6 @@
 import './team.css'
 
-import { useEffect, useRef, useState } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -25,17 +25,24 @@ import type { SkillInfo } from '@/types/hermes'
 import { CatalogAlert } from '../catalog/catalog-alert'
 import type { SkillCatalogFrame } from '../catalog/skill-catalog'
 
+import type { TeamBrowse } from './team-browse'
 import { TeamCard } from './team-card'
 import { teamCategoryLabel } from './team-categories'
 import {
   categoryGroups,
+  categoryTiles,
+  EVERY_SKILL,
   filtersActive,
   filterTeamSkills,
-  NO_FILTERS,
+  openedTile,
   popularSkills,
+  sortMeasure,
   statusCounts,
   type TeamFilters,
-  type TeamSort
+  type TeamSort,
+  teamSort,
+  teamSorts,
+  tileSkills
 } from './team-filtering'
 import {
   chipStatus,
@@ -46,7 +53,8 @@ import {
   TeamStatusMenu
 } from './team-filters'
 import { TeamPopular } from './team-popular'
-import type { TeamSkill, TeamSource } from './team-skill'
+import type { TeamMeasure, TeamSkill, TeamSource } from './team-skill'
+import { TeamCategoryTiles } from './team-tiles'
 
 /** Something modal owns the keyboard: `/` is not the page's to take. */
 const OVERLAY = '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], [aria-modal="true"]'
@@ -102,7 +110,17 @@ export function TeamShareButton({ onShare, skills }: { onShare: (skill: SkillInf
   )
 }
 
-function TeamSortMenu({ onChange, value }: { onChange: (sort: TeamSort) => void; value: TeamSort }) {
+/** The order a page lists in. `offered` is what the team's counts can rank by: "Most used" is not
+ *  on the menu where the source shows no use. */
+function TeamSortMenu({
+  offered,
+  onChange,
+  value
+}: {
+  offered: TeamSort[]
+  onChange: (sort: TeamSort) => void
+  value: TeamSort
+}) {
   const { t } = useI18n()
   const copy = t.catalog.team.directory
 
@@ -116,8 +134,11 @@ function TeamSortMenu({ onChange, value }: { onChange: (sort: TeamSort) => void;
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup onValueChange={next => onChange(next as TeamSort)} value={value}>
-          <DropdownMenuRadioItem value="installed">{copy.sorts.installed}</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="newest">{copy.sorts.newest}</DropdownMenuRadioItem>
+          {offered.map(sort => (
+            <DropdownMenuRadioItem key={sort} value={sort}>
+              {copy.sorts[sort]}
+            </DropdownMenuRadioItem>
+          ))}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -125,7 +146,7 @@ function TeamSortMenu({ onChange, value }: { onChange: (sort: TeamSort) => void;
 }
 
 /** The grid while the first page of the team's skills is on its way. */
-function TeamGridSkeleton() {
+export function TeamGridSkeleton() {
   return (
     <div aria-busy className="team-grid">
       {Array.from({ length: 6 }, (_, index) => (
@@ -135,8 +156,20 @@ function TeamGridSkeleton() {
   )
 }
 
+interface TeamGridProps {
+  /** One category's own page: its cards leave the category to the page's heading. */
+  filed: boolean
+  filtered: boolean
+  /** What the page is ranked by, and so the count its cards show. */
+  measure: TeamMeasure
+  pending: boolean
+  skills: TeamSkill[]
+  /** How many skills outside this category the same filters would list, and the way to them. */
+  elsewhere?: { count: number; onShow: () => void }
+}
+
 /** Every listed skill, three to a row; or why there is none to list. */
-function TeamGrid({ filtered, pending, skills }: { filtered: boolean; pending: boolean; skills: TeamSkill[] }) {
+function TeamGrid({ elsewhere, filed, filtered, measure, pending, skills }: TeamGridProps) {
   const { t } = useI18n()
   const copy = t.catalog.team.directory
 
@@ -146,7 +179,16 @@ function TeamGrid({ filtered, pending, skills }: { filtered: boolean; pending: b
 
   if (skills.length === 0) {
     return filtered ? (
-      <EmptyState title={copy.noMatches} />
+      <EmptyState
+        action={
+          elsewhere && elsewhere.count > 0 ? (
+            <Button onClick={elsewhere.onShow} variant="outline">
+              {copy.elsewhere(elsewhere.count)}
+            </Button>
+          ) : undefined
+        }
+        title={copy.noMatches}
+      />
     ) : (
       <EmptyState description={copy.emptyHint} title={copy.empty} />
     )
@@ -155,7 +197,7 @@ function TeamGrid({ filtered, pending, skills }: { filtered: boolean; pending: b
   return (
     <div className="team-grid">
       {skills.map(skill => (
-        <TeamCard key={skill.id} skill={skill} />
+        <TeamCard filed={filed} key={skill.id} measure={measure} skill={skill} />
       ))}
     </div>
   )
@@ -182,72 +224,157 @@ function TeamAttention({ onShow, updates }: { onShow: () => void; updates: numbe
   )
 }
 
-/** "Top 10 most installed (15+ teammates)", worded by what the source counts. */
+/** "Top 10 most used (15+ teammates)" or "Top 10 most installed (15+ installs)", by what the shelf
+ *  is ranked by. */
 function popularNote(popular: NonNullable<ReturnType<typeof popularSkills>>, copy: TeamSkillsTranslations) {
-  const unit = popular.skills[0]?.usageUnit === 'members' ? copy.usage.membersAtLeast : copy.usage.installsAtLeast
+  const { length } = popular.skills
 
-  return copy.directory.popularNote(popular.skills.length, unit(popular.threshold))
+  return popular.measure === 'used'
+    ? copy.directory.popularUsedNote(length, copy.usage.membersAtLeast(popular.threshold))
+    : copy.directory.popularNote(length, copy.usage.installsAtLeast(popular.threshold))
 }
 
+interface TeamToolbarProps {
+  admin: boolean
+  browse: TeamBrowse
+  counts: ReturnType<typeof statusCounts>
+  /** The category filter's options; none on a page that is one category's own. */
+  groups: ReturnType<typeof categoryGroups>
+  resultCount: number
+}
+
+/** The directory's one toolbar: search, the status filter the viewer's role gets, and the category
+ *  filter on a page that lists more than one category. */
+function TeamToolbar({ admin, browse: { filters, set }, counts, groups, resultCount }: TeamToolbarProps) {
+  const { t } = useI18n()
+  const d = t.catalog.team.directory
+  const search = useSearchHotkey()
+
+  return (
+    <div className="team-toolbar">
+      <SearchField
+        aria-label={d.search}
+        containerClassName="team-search"
+        escapeClears
+        inputRef={search}
+        onChange={query => set({ query })}
+        placeholder={d.search}
+        trailingAction={filters.query ? undefined : <Kbd>/</Kbd>}
+        value={filters.query}
+        variant="box"
+      />
+      {admin ? (
+        <TeamStatusMenu counts={counts} onChange={status => set({ status })} value={filters.status} />
+      ) : (
+        <TeamInstallFilter counts={counts} onChange={status => set({ status })} value={filters.status} />
+      )}
+      {groups.length > 0 && (
+        <TeamCategoryFilter
+          allLabel={d.allCategories}
+          chosen={filters.categories}
+          groups={groups}
+          onChange={categories => set({ categories })}
+          resultCount={resultCount}
+        />
+      )}
+    </div>
+  )
+}
+
+interface TeamListingProps extends TeamGridProps {
+  /** The Sort menu, at the heading's end. */
+  sort: ReactNode
+  title: string
+}
+
+/** A page's skills under one heading: how many there are, the order they are in, then the grid. */
+function TeamListing({ sort, title, ...grid }: TeamListingProps) {
+  const { t } = useI18n()
+
+  return (
+    <section className="team-shelf" data-team-shelf="all">
+      <header className="team-shelf-head">
+        <h2>{title}</h2>
+        {!grid.pending && (
+          <span className="team-shelf-note">{t.catalog.team.directory.skillCount(grid.skills.length)}</span>
+        )}
+        <span className="team-shelf-end">{sort}</span>
+      </header>
+      <TeamGrid {...grid} />
+    </section>
+  )
+}
+
+/** The listing's heading: the status it is pinned to, or "Matching skills" under any other filter. */
+function listingTitle(filters: TeamFilters, d: TeamSkillsTranslations['directory']) {
+  if (chipStatus(filters.status)) {
+    return statusLabel(filters.status, d)
+  }
+
+  return filtersActive(filters) ? d.matchingSkills : d.allSkills
+}
+
+/** Why the team's skills did not load, in the source's own words; null when they did. */
+const loadFailure = (providers: SkillCatalogFrame['providers']) =>
+  providers.error?.message ?? (providers.failures.length ? providers.failures.join('\n') : null)
+
 interface TeamDirectoryProps {
+  browse: TeamBrowse
   providers: SkillCatalogFrame['providers']
   skills: TeamSkill[]
   source: TeamSource
 }
 
-/** The Team Skills directory: one toolbar (search, the status filter the viewer's role gets, the
- *  category filter), the filters in force, what needs the viewer's attention, the Popular shelf
- *  while nothing filters the page, then every skill in a three-column grid. */
-export function TeamDirectory({ providers, skills, source }: TeamDirectoryProps) {
+/** The Team Skills directory. It opens on its category tiles, and a tile opens that category's
+ *  page: one toolbar (search, the status filter the viewer's role gets), what needs the viewer's
+ *  attention, then the category's skills in a three-column grid. A search or a status filter on
+ *  the tiles lists its matches from every category in their place. The "All skills" tile's page
+ *  adds the category filter and the Popular shelf; a team whose skills carry no category has no
+ *  tiles, and that page is its whole directory. */
+export function TeamDirectory({ browse, providers, skills, source }: TeamDirectoryProps) {
   const { t } = useI18n()
   const copy = t.catalog.team
   const d = copy.directory
-  const [filters, setFilters] = useState<TeamFilters>(NO_FILTERS)
-  const search = useSearchHotkey()
-  const set = (patch: Partial<TeamFilters>) => setFilters(current => ({ ...current, ...patch }))
+  const { filters, set } = browse
+  const root = useRef<HTMLDivElement>(null)
 
-  const counts = statusCounts(skills)
-  const groups = categoryGroups(skills)
-  const listed = filterTeamSkills(skills, filters)
+  const tiles = categoryTiles(skills)
+  const tile = openedTile(tiles, browse.page)
+  const page = tile?.id ?? null
+  // Every skill on one page: the "All skills" tile's, or the whole directory where there are no tiles.
+  const everything = page === EVERY_SKILL || tiles.length === 0
+  // One category's own page, as against a page that lists skills from several.
+  const filed = !everything && page !== null
+  const held = page ? tileSkills(skills, page) : skills
+
+  // The order is the team's, not the page's: a category with no count of use keeps "Most used".
+  const sort = teamSort(filters.sort, skills)
+  const counts = statusCounts(held)
+  const groups = everything ? categoryGroups(skills) : []
+  const listed = filterTeamSkills(held, filters, sort)
   const active = filtersActive(filters)
-  const popular = active ? null : popularSkills(skills)
+  const browsing = !everything && page === null && !active
+  const popular = everything && !active ? popularSkills(skills) : null
   const pinned = chipStatus(filters.status)
-  const failure = providers.error?.message ?? (providers.failures.length ? providers.failures.join('\n') : null)
+  const failure = loadFailure(providers)
 
   const chosen = groups
     .flatMap(group => group.options)
     .filter(option => filters.categories.includes(option.category.id))
     .map(option => ({ id: option.category.id, label: teamCategoryLabel(option.category, copy.categories.areas) }))
 
+  // A page opens at its head, as a category page of the public catalog does.
+  useLayoutEffect(() => {
+    const scroller = root.current?.closest<HTMLElement>('[data-slot="page-scroll"]')
+
+    if (scroller) {
+      scroller.scrollTop = 0
+    }
+  }, [page])
+
   return (
-    <div className="team-directory">
-      <div className="team-toolbar">
-        <SearchField
-          aria-label={d.search}
-          containerClassName="team-search"
-          escapeClears
-          inputRef={search}
-          onChange={query => set({ query })}
-          placeholder={d.search}
-          trailingAction={filters.query ? undefined : <Kbd>/</Kbd>}
-          value={filters.query}
-          variant="box"
-        />
-        {source.admin ? (
-          <TeamStatusMenu counts={counts} onChange={status => set({ status })} value={filters.status} />
-        ) : (
-          <TeamInstallFilter counts={counts} onChange={status => set({ status })} value={filters.status} />
-        )}
-        {groups.length > 0 && (
-          <TeamCategoryFilter
-            allLabel={d.allCategories}
-            chosen={filters.categories}
-            groups={groups}
-            onChange={categories => set({ categories })}
-            resultCount={listed.length}
-          />
-        )}
-      </div>
+    <div className="team-directory" data-team-page={page ?? 'categories'} ref={root}>
+      <TeamToolbar admin={source.admin} browse={browse} counts={counts} groups={groups} resultCount={listed.length} />
       <TeamAppliedFilters
         categories={chosen}
         onClear={() => set({ categories: [], status: 'all' })}
@@ -262,18 +389,29 @@ export function TeamDirectory({ providers, skills, source }: TeamDirectoryProps)
       )}
       {!source.admin && !active && <TeamAttention onShow={() => set({ status: 'update' })} updates={counts.update} />}
       {popular && (
-        <TeamPopular note={popularNote(popular, copy)} skills={popular.skills} title={d.popular(source.organization)} />
+        <TeamPopular
+          by={popular.measure}
+          note={popularNote(popular, copy)}
+          skills={popular.skills}
+          title={d.popular(source.organization)}
+        />
       )}
-      <section className="team-shelf" data-team-shelf="all">
-        <header className="team-shelf-head">
-          <h2>{pinned ? statusLabel(filters.status, d) : active ? d.matchingSkills : d.allSkills}</h2>
-          {!providers.isPending && <span className="team-shelf-note">{d.skillCount(listed.length)}</span>}
-          <span className="team-shelf-end">
-            <TeamSortMenu onChange={sort => set({ sort })} value={filters.sort} />
-          </span>
-        </header>
-        <TeamGrid filtered={active} pending={providers.isPending} skills={listed} />
-      </section>
+      {browsing ? (
+        <TeamCategoryTiles onOpen={browse.open} tiles={tiles} />
+      ) : (
+        <TeamListing
+          elsewhere={
+            filed ? { count: filterTeamSkills(skills, filters, sort).length, onShow: browse.widen } : undefined
+          }
+          filed={filed}
+          filtered={active}
+          measure={sortMeasure(sort, skills)}
+          pending={providers.isPending}
+          skills={listed}
+          sort={<TeamSortMenu offered={teamSorts(skills)} onChange={chosen => set({ sort: chosen })} value={sort} />}
+          title={listingTitle(filters, d)}
+        />
+      )}
     </div>
   )
 }

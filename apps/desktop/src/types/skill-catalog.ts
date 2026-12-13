@@ -11,6 +11,8 @@ export type CatalogSkillStatus = 'active' | 'unpublished' | 'taken_down'
 export interface CatalogLifecycleFields {
   /** What `usage` counts: distinct teammates, or installations. */
   usage_unit?: 'members' | 'installs' | null
+  /** How many installed it, whatever `usage` counts. */
+  installs?: number | null
   status?: CatalogSkillStatus
   /** Who made the skill not live. */
   status_by?: 'author' | 'admin' | null

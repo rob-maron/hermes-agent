@@ -25,5 +25,13 @@
       "touchdesigner",
       "hermes-telegram-business"
     ]
+  },
+  "logos": {
+    "plugins": {
+      "nvidia-app": "NVIDIA",
+      "nvidia-broadcast": "NVIDIA",
+      "openshell": "NVIDIA",
+      "together": "togethercomputer"
+    }
   }
 }

@@ -54,6 +54,8 @@ export interface TeamSkillsTranslations {
     /** `organization` and `count` are absent when the source does not say them. */
     viewAllTeam: (organization: string | null, count: number | null) => string
     mostInstalled: (organization: string | null) => string
+    /** The spotlight's lead where the source shows how many teammates use a skill. */
+    mostUsed: (organization: string | null) => string
     community: string
     communityInfo: string
     viewAllCommunity: string
@@ -70,7 +72,8 @@ export interface TeamSkillsTranslations {
   directory: {
     title: string
     skillsCrumb: string
-    views: Record<'community' | 'team', string>
+    /** The Skills directory's switch: the agent's own skills, the team's, the public catalog. */
+    views: Record<'yours' | 'team' | 'community', string>
     viewsLabel: string
     subtitle: (organization: string | null) => string
     share: string
@@ -88,17 +91,28 @@ export interface TeamSkillsTranslations {
     updates: (count: number) => string
     popular: (organization: string | null) => string
     popularNote: (limit: number, threshold: string) => string
+    /** The shelf's note where it is ranked by use, not by installs. */
+    popularUsedNote: (limit: number, threshold: string) => string
     previous: string
     next: string
     allSkills: string
     matchingSkills: string
     skillCount: (count: number) => string
     sort: (label: string) => string
-    sorts: Record<'installed' | 'newest', string>
+    sorts: Record<'used' | 'installed' | 'newest', string>
     noMatches: string
     empty: string
     emptyHint: string
     loadFailed: string
+    /** The line under "Your skills". */
+    yoursSubtitle: string
+    /** The heading over the category tiles, and how many there are. */
+    browse: string
+    categoryCount: (count: number) => string
+    /** The tile and page of the skills that carry no category. */
+    uncategorized: string
+    /** A search inside one category that finds nothing there: the way to its matches elsewhere. */
+    elsewhere: (count: number) => string
   }
   categories: {
     title: string

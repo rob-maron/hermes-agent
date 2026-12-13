@@ -76,8 +76,8 @@ function ScopedSkillsTab({
   // plugin-served source a switch away; an agent's settings keep their own layout.
   const layout = useSkillsLayout(redesign, agentLayout, Boolean(market))
   // Where the page switches views, on/off belongs to the agent's own list: a catalog row says it is
-  // added, and one skill never carries a switch in more than one view. Hermes Market has no such
-  // list: an agent's skills are switched in its settings.
+  // added, and one skill never carries a switch in more than one view. Hermes Market frames its own
+  // views: its catalog carries no switch, and its "Your skills" list (`ownList` below) carries them.
   const switches = agentControls && !market && (layout.view === undefined || layout.view === 'yours')
   const mounted = useRef(true)
   const mutationBusy = useRef(false)
@@ -169,8 +169,9 @@ function ScopedSkillsTab({
 
   const controlsDisabled = busy || installedPending || Boolean(installedError)
 
-  const toggle = (skill: SkillInfo) =>
-    switches ? (
+  // A skill's on/off switch, where the list carries switches (`switched`).
+  const toggle = (switched: boolean) => (skill: SkillInfo) =>
+    switched ? (
       <CatalogSwitch
         aria-label={skill.name}
         checked={skill.enabled}
@@ -323,32 +324,64 @@ function ScopedSkillsTab({
     <Loader className="mx-auto my-2 grid size-6 text-(--ui-text-tertiary)" label={t.skills.loading} type="rose-curve" />
   ) : null
 
+  // The list's tools and a skill's own control, with the on/off switches (`switched`) or without.
+  const listActions = (switched: boolean) => (
+    <>
+      <UpdateSkillsButton profile={profile} />
+      {switched && (
+        <ListStripMenu
+          items={[
+            {
+              disabled: controlsDisabled || !skills.some(skill => skill.enabled && usageOf(skill) === 0),
+              label: t.skills.disableUnused,
+              onSelect: () =>
+                void applyEnabled(
+                  skills.filter(skill => skill.enabled && usageOf(skill) === 0),
+                  false,
+                  true
+                )
+            }
+          ]}
+          label={t.skills.tabSkills}
+          toggle={bulkSwitch}
+        />
+      )}
+    </>
+  )
+
+  const installedAction =
+    (switched: boolean) =>
+    (skill: SkillInfo, surface: 'detail' | 'item' = 'item') => {
+      // Inside the detail view the interactive Lock/Locked toggle lives in SkillDetail;
+      // never place an inert padlock glyph in the dialog title row beside Close.
+      const showIndicator = surface !== 'detail' && Boolean(skill.locked)
+
+      if (!showIndicator && !switched) {
+        return false
+      }
+
+      return (
+        <span className="inline-flex items-center gap-2">
+          {showIndicator && (
+            <span
+              aria-label={t.skills.locked}
+              className="inline-flex text-(--ui-text-tertiary)"
+              data-slot="skill-locked-indicator"
+              role="img"
+              title={t.skills.lockHint}
+            >
+              <Lock className="size-3.5" />
+            </span>
+          )}
+          {toggle(switched)(skill)}
+        </span>
+      )
+    }
+
   return (
     <>
       <SkillCatalog
-        actions={
-          <>
-            <UpdateSkillsButton profile={profile} />
-            {switches && (
-              <ListStripMenu
-                items={[
-                  {
-                    disabled: controlsDisabled || !skills.some(skill => skill.enabled && usageOf(skill) === 0),
-                    label: t.skills.disableUnused,
-                    onSelect: () =>
-                      void applyEnabled(
-                        skills.filter(skill => skill.enabled && usageOf(skill) === 0),
-                        false,
-                        true
-                      )
-                  }
-                ]}
-                label={t.skills.tabSkills}
-                toggle={bulkSwitch}
-              />
-            )}
-          </>
-        }
+        actions={listActions(switches)}
         agentLayout={layout.agentLayout}
         drilldownActive={drilldownActive}
         frame={
@@ -373,6 +406,15 @@ function ScopedSkillsTab({
         onDrilldownChange={onDrilldownChange}
         onQueryChange={onQueryChange}
         onViewChange={layout.onViewChange}
+        ownList={
+          market
+            ? {
+                actions: listActions(agentControls),
+                renderInstalledAction: installedAction(agentControls),
+                renderToggle: toggle(agentControls)
+              }
+            : undefined
+        }
         pageFrame={layout.pageFrame}
         profile={profile}
         query={query}
@@ -390,32 +432,7 @@ function ScopedSkillsTab({
             />
           ) : null
         }
-        renderInstalledAction={(skill, surface = 'item') => {
-          // Inside the detail view the interactive Lock/Locked toggle lives in SkillDetail;
-          // never place an inert padlock glyph in the dialog title row beside Close.
-          const showIndicator = surface !== 'detail' && Boolean(skill.locked)
-
-          if (!showIndicator && !switches) {
-            return false
-          }
-
-          return (
-            <span className="inline-flex items-center gap-2">
-              {showIndicator && (
-                <span
-                  aria-label={t.skills.locked}
-                  className="inline-flex text-(--ui-text-tertiary)"
-                  data-slot="skill-locked-indicator"
-                  role="img"
-                  title={t.skills.lockHint}
-                >
-                  <Lock className="size-3.5" />
-                </span>
-              )}
-              {toggle(skill)}
-            </span>
-          )
-        }}
+        renderInstalledAction={installedAction(switches)}
         renderInstalledDetail={(skill, inDialog) => {
           const editing = skillEditor?.name === skill.name
 
@@ -456,7 +473,7 @@ function ScopedSkillsTab({
             </>
           )
         }}
-        renderToggle={toggle}
+        renderToggle={toggle(switches)}
         skills={skills}
         view={layout.view}
       />

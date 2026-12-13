@@ -119,7 +119,8 @@ export function usePageStickySecondary(): boolean {
  * A tools bar a page body places itself, for a page with no tab row above its tools (Hermes Market's
  * catalog views, whose header carries the page's switch instead of tabs). The content's own tools
  * portal into it exactly as they do into the shell bar's second row (`PageStickySecondaryControls`,
- * `PageStickySecondaryTrailing`), `action` follows them, and the bar pins to the top of the page's
+ * `PageStickySecondaryTrailing`), and so do the controls of a list that has one row of them
+ * (`PageStickyControls`); `action` follows them, and the bar pins to the top of the page's
  * scroller with the compact page name once the title above it has scrolled away. `hidden` drops the
  * bar and leaves the tools in the content's own flow, without remounting the content (a category
  * page that owns the page head).
@@ -142,7 +143,7 @@ export function PageToolsBar({
   const pinned = usePageStickyTitle(scroller, sentinel)
 
   const controls = useMemo<PageStickyControlsSlot | null>(
-    () => (hidden ? null : { node: null, secondary: slot, secondaryEnabled: true, secondaryTrailing: trailing }),
+    () => (hidden ? null : { node: slot, secondary: slot, secondaryEnabled: true, secondaryTrailing: trailing }),
     [hidden, slot, trailing]
   )
 

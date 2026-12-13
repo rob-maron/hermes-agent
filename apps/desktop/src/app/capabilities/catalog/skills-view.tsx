@@ -39,25 +39,35 @@ export function SkillsViewSwitch({
   )
 }
 
-/** Hermes Market's Skills directory (redesign): the public catalog (Community), and the team's
- *  skills while a team source is offered. The URL keeps the names the three-way switch gave them. */
-export const MARKET_SKILLS_VIEWS = ['discover', 'sources'] as const
+/** Hermes Market's Skills directory (redesign), in the order its switch lists them: the agent's own
+ *  skills, the team's skills while a team source is offered, and the public catalog (Community). */
+export const MARKET_SKILLS_VIEWS = ['yours', 'sources', 'discover'] as const
 
 export type MarketSkillsView = (typeof MARKET_SKILLS_VIEWS)[number]
 
-/** The directory's view, in the URL. It opens on the team's skills; with no team source the page
- *  shows the catalog whatever the URL says. */
-export function useMarketSkillsView() {
-  return useRouteEnumParam(SKILLS_VIEW_PARAM, MARKET_SKILLS_VIEWS, 'sources')
+/** The directory's view, in the URL. Absent, it opens on the team's skills, or on the agent's own
+ *  where no team source is offered; a URL that names the team's skills falls back the same way.
+ *  `team` is null until the sources have answered, and so is a view that waits on them. */
+export function useMarketSkillsView(team: boolean | null) {
+  const [named, setView] = useRouteEnumParam(
+    SKILLS_VIEW_PARAM,
+    MARKET_SKILLS_VIEWS,
+    team === false ? 'yours' : 'sources'
+  )
+  const view = named !== 'sources' || team ? named : team === null ? null : 'yours'
+
+  return [view, setView] as const
 }
 
-/** Community | Team Skills. The page leaves the switch out while no team source is offered. */
+/** Your skills | Team Skills | Community. Team Skills is left out while no team source is offered. */
 export function MarketSkillsSwitch({
-  value,
-  onChange
+  onChange,
+  team,
+  value
 }: {
-  value: MarketSkillsView
   onChange: (next: MarketSkillsView) => void
+  team: boolean
+  value: MarketSkillsView
 }) {
   const { t } = useI18n()
   const copy = t.catalog.team.directory
@@ -67,8 +77,9 @@ export function MarketSkillsSwitch({
       <SegmentedControl
         onChange={onChange}
         options={[
-          { id: 'discover', label: copy.views.community },
-          { id: 'sources', label: copy.views.team }
+          { id: 'yours', label: copy.views.yours },
+          ...(team ? [{ id: 'sources' as const, label: copy.views.team }] : []),
+          { id: 'discover', label: copy.views.community }
         ]}
         sizing="content"
         value={value}
@@ -78,7 +89,8 @@ export function MarketSkillsSwitch({
 }
 
 /** How the Skills tab lays out its catalog. Hermes Market frames the catalog itself (`market`:
- *  its overview and its Skills directory). Any other redesigned Capabilities page switches views
+ *  its overview and its Skills directory, which has its own switch above). Any other redesigned
+ *  Capabilities page switches views
  *  (its URL names one; absent = the agent's own skills); an agent's settings list that agent's
  *  skills, leading to the catalog through their banner; classic shows the catalog. */
 export function useSkillsLayout(redesign: boolean, agentLayout: boolean, market = false) {

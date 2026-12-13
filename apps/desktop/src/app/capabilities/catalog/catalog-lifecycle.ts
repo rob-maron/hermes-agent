@@ -5,6 +5,8 @@ import type { CatalogLifecycleFields, CatalogManageAction, CatalogSkillStatus } 
 export interface CatalogLifecycle {
   /** What the row's usage counts: distinct teammates, installations, or unsaid. */
   usageUnit: 'members' | 'installs' | null
+  /** How many installed it, where the row says so beside its usage. */
+  installs: number | null
   status: CatalogSkillStatus
   /** Who made the skill not live. */
   statusBy: 'author' | 'admin' | null
@@ -22,10 +24,12 @@ export interface CatalogLifecycle {
 const STATUSES: readonly CatalogSkillStatus[] = ['active', 'unpublished', 'taken_down']
 const MANAGE: readonly CatalogManageAction[] = ['unpublish', 'takedown', 'restore', 'publish']
 const time = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null)
+const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null)
 
 export function catalogLifecycle(row: CatalogLifecycleFields): CatalogLifecycle {
   return {
     usageUnit: row.usage_unit === 'members' || row.usage_unit === 'installs' ? row.usage_unit : null,
+    installs: count(row.installs),
     status: STATUSES.find(status => status === row.status) ?? 'active',
     statusBy: row.status_by === 'author' || row.status_by === 'admin' ? row.status_by : null,
     statusReason: typeof row.status_reason === 'string' && row.status_reason ? row.status_reason : null,

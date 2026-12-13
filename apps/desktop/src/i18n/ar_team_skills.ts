@@ -39,6 +39,7 @@ export const arTeamSkills: TeamSkillsTranslations = {
     viewAllTeam: (organization, count) =>
       `عرض كل ${organization ? `مهارات ${organization}` : 'مهارات الفريق'}${count === null ? '' : ` (${count})`}`,
     mostInstalled: organization => (organization ? `الأكثر تثبيتًا في ${organization} (#1)` : 'الأكثر تثبيتًا (#1)'),
+    mostUsed: organization => (organization ? `الأكثر استخدامًا في ${organization} (#1)` : 'الأكثر استخدامًا (#1)'),
     community: 'مهارات المجتمع',
     communityInfo: 'مهارات مفتوحة ورائجة ينشرها مجتمع Hermes.',
     viewAllCommunity: 'عرض كل مهارات المجتمع',
@@ -53,7 +54,7 @@ export const arTeamSkills: TeamSkillsTranslations = {
   directory: {
     title: 'مهارات الفريق',
     skillsCrumb: 'المهارات',
-    views: { community: 'المجتمع', team: 'مهارات الفريق' },
+    views: { yours: 'مهاراتك', team: 'مهارات الفريق', community: 'المجتمع' },
     viewsLabel: 'مصدر المهارات',
     subtitle: organization =>
       organization ? `مهارات جاهزة للاستخدام شاركها زملاؤك في ${organization}.` : 'مهارات جاهزة للاستخدام شاركها زملاؤك.',
@@ -79,17 +80,23 @@ export const arTeamSkills: TeamSkillsTranslations = {
     updates: count => counted(count, 'تحديث واحد متاح', 'تحديثان متاحان', 'تحديثات متاحة', 'تحديثًا متاحًا'),
     popular: organization => (organization ? `الرائجة في ${organization}` : 'الرائجة في فريقك'),
     popularNote: (limit, threshold) => `أكثر ${limit} تثبيتًا (${threshold})`,
+    popularUsedNote: (limit, threshold) => `أكثر ${limit} استخدامًا (${threshold})`,
     previous: 'السابق',
     next: 'التالي',
     allSkills: 'كل المهارات',
     matchingSkills: 'المهارات المطابقة',
     skillCount: skills,
     sort: label => `الترتيب: ${label}`,
-    sorts: { installed: 'الأكثر تثبيتًا', newest: 'الأحدث' },
+    sorts: { used: 'الأكثر استخدامًا', installed: 'الأكثر تثبيتًا', newest: 'الأحدث' },
     noMatches: 'لا توجد مهارات تطابق عوامل التصفية هذه.',
     empty: 'لا توجد مهارات للفريق بعد',
     emptyHint: 'ستظهر هنا المهارات التي يشاركها زملاؤك.',
-    loadFailed: 'تعذّر تحميل مهارات الفريق.'
+    loadFailed: 'تعذّر تحميل مهارات الفريق.',
+    yoursSubtitle: 'مهارات هذا الوكيل. شغّل كل مهارة أو أوقفها من هنا.',
+    browse: 'تصفّح حسب الفئة',
+    categoryCount: count => counted(count, 'فئة واحدة', 'فئتان', 'فئات', 'فئة'),
+    uncategorized: 'بلا فئة',
+    elsewhere: count => `عرض ${counted(count, 'نتيجة واحدة', 'نتيجتين', 'نتائج', 'نتيجة')} في الفئات الأخرى`
   },
   categories: {
     title: 'الفئات',

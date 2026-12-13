@@ -35,6 +35,7 @@ export const ruTeamSkills: TeamSkillsTranslations = {
     viewAllTeam: (organization, count) =>
       `${organization ? `Все навыки ${organization}` : 'Все навыки команды'}${count === null ? '' : ` (${count})`}`,
     mostInstalled: organization => (organization ? `№ 1 по установкам в ${organization}` : '№ 1 по установкам'),
+    mostUsed: organization => (organization ? `№ 1 по использованию в ${organization}` : '№ 1 по использованию'),
     community: 'Навыки сообщества',
     communityInfo: 'Популярные открытые навыки, опубликованные сообществом Hermes.',
     viewAllCommunity: 'Все навыки сообщества',
@@ -49,7 +50,7 @@ export const ruTeamSkills: TeamSkillsTranslations = {
   directory: {
     title: 'Навыки команды',
     skillsCrumb: 'Навыки',
-    views: { community: 'Сообщество', team: 'Навыки команды' },
+    views: { yours: 'Ваши навыки', team: 'Навыки команды', community: 'Сообщество' },
     viewsLabel: 'Источник навыков',
     subtitle: organization =>
       organization
@@ -77,17 +78,23 @@ export const ruTeamSkills: TeamSkillsTranslations = {
     updates: count => plural(count, 'доступное обновление', 'доступных обновления', 'доступных обновлений'),
     popular: organization => (organization ? `Популярное в ${organization}` : 'Популярное в вашей команде'),
     popularNote: (limit, threshold) => `Топ-${limit} по установкам (${threshold})`,
+    popularUsedNote: (limit, threshold) => `Топ-${limit} по использованию (${threshold})`,
     previous: 'Назад',
     next: 'Вперёд',
     allSkills: 'Все навыки',
     matchingSkills: 'Подходящие навыки',
     skillCount: count => plural(count, 'навык', 'навыка', 'навыков'),
     sort: label => `Сортировка: ${label}`,
-    sorts: { installed: 'По числу установок', newest: 'Сначала новые' },
+    sorts: { used: 'По использованию', installed: 'По числу установок', newest: 'Сначала новые' },
     noMatches: 'Под эти фильтры не подходит ни один навык.',
     empty: 'Навыков команды пока нет',
     emptyHint: 'Здесь появятся навыки, которыми поделятся ваши коллеги.',
-    loadFailed: 'Не удалось загрузить навыки команды.'
+    loadFailed: 'Не удалось загрузить навыки команды.',
+    yoursSubtitle: 'Навыки этого агента. Здесь можно включить или выключить каждый.',
+    browse: 'Обзор по категориям',
+    categoryCount: count => plural(count, 'категория', 'категории', 'категорий'),
+    uncategorized: 'Без категории',
+    elsewhere: count => `Показать ${plural(count, 'совпадение', 'совпадения', 'совпадений')} в других категориях`
   },
   categories: {
     title: 'Категории',
