@@ -97,10 +97,13 @@ export function TeamPopular({
           </Button>
         </span>
       </header>
+      {/* A new ranking is a new row: kept, the snapped row would hold on to its old first card and
+          open part-way along when a skill lands ahead of it. */}
       <Reel
         className="team-popular-track"
         data-fade-end={edges.end || undefined}
         data-fade-start={edges.start || undefined}
+        key={skills.map(skill => skill.id).join('\n')}
         onScroll={measure}
         ref={track}
       >

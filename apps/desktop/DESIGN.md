@@ -542,13 +542,14 @@ to Hermes Market > Plugins, where installing lives. An agent's Skills page keeps
 section. A skill is switched on or off in an agent's own list, on that page or in Hermes Market's
 "Your skills" view: the market's catalog views install and remove, they do not switch.
 
-Hermes Market's three views (`app/capabilities/market/`, `app/capabilities/team/`; the contract is
-under "Hermes Market and Team Skills" below):
+Hermes Market's three views (`app/capabilities/market/`, `app/capabilities/team/`,
+`app/capabilities/yours/`; the contract is under "Hermes Market and Team Skills" below):
 
 - **All** is one page, Plugins then Skills under one hairline: Featured, then the first Verified
-  and the first Official plugins (a card with no cover art shows its logo there), then the team's
-  three top skills (most used, else most installed) and the first community skills. Each group
-  links to its full view. The Team Skills block is absent when no team source is offered.
+  and the first Official plugins (each card carries its logo left of its name, as on Plugins; a
+  card with no cover art also shows its logo in the cover), then the team's three top skills (most
+  used, else most installed) and the first community skills. Each group links to its full view.
+  The Team Skills block is absent when no team source is offered.
 - **Plugins** is the full plugin catalog, with its tools (Filters, Sort, Install from Git, the
   agent installs go to) in one bar under the header. Its description keeps the hand-off to Agent
   settings, where a plugin's switches are. Under Featured, the Verified shelf comes before the
@@ -558,9 +559,10 @@ under "Hermes Market and Team Skills" below):
   the account `catalog-curation.json` names for it (`pluginLogoUrl`). Community plugins carry none.
 - **Skills** is the skills directory, under its own header ("Hermes Market › Skills"), with one
   switch in the trail's row: Your skills | Team Skills | Community, in that order. **Your skills**
-  is the chosen agent's own list (what it wrote or learned, what it installed from each source,
-  what is built in), each row with its on/off switch and, where a team source takes shares, a
-  share button on the agent's own skills. **Team Skills** is the team's directory and
+  is the chosen agent's own skills (what it wrote or learned, what it installed from each source,
+  what is built in) on the directory Team Skills uses: its category tiles, toolbar and cards, each
+  card with its on/off switch and, where a team source takes shares, a share button on the agent's
+  own skills (see "Directory (Your skills)" below). **Team Skills** is the team's directory and
   **Community** the public catalog. The page opens on Team Skills while a team source is offered;
   with none the switch has no Team Skills option and the page opens on Your skills. Until the
   sources have answered, the page draws its head and a skeleton rather than guess a view. A team
@@ -1496,11 +1498,12 @@ error dot while it needs attention, and opens one on the Routines page. The chat
 runs never join Chats. The sidebar's scheduled-jobs section and the statusbar's Cron item are classic
 only, and classic keeps `CronView`.
 
-### Hermes Market and Team Skills (`app/capabilities/market/`, `app/capabilities/team/`)
+### Hermes Market and Team Skills (`app/capabilities/market/`, `app/capabilities/team/`, `app/capabilities/yours/`)
 
-The market overview, the Team Skills directory and the team skill sheet are redesign-only surfaces
-built from the primitives and tokens above; `market.css` and `team.css` hold their layout and no
-colour, radius or motion value of their own. Classic keeps its catalog unchanged.
+The market overview, the Team Skills directory, the team skill sheet and the Your skills directory
+are redesign-only surfaces built from the primitives and tokens above; `market.css`, `team.css` and
+`yours.css` hold their layout and no colour, radius or motion value of their own. Classic keeps its
+catalog unchanged.
 
 **Header.** `MarketHeaderControls` sits in the page header's actions: an outline icon button that
 opens a `SearchField` in place (click, or `/` outside a field and with no overlay open; Escape or
@@ -1565,6 +1568,27 @@ a row, two once the directory is 820px wide or less and one at 520px or less, an
 shelf's cards widen in step; the directory is its own size container, so this follows the width it
 is given (a narrow window, a split tile) rather than the window's. Empty, loading and failed states are `EmptyState`, `Skeleton` and the
 catalog's alert.
+
+**Directory (Your skills).** The agent's own skills sit on the Team Skills directory: the same
+tiles, toolbar, shelf and cards, drawn from `team.css` and Team Skills' tile, category filter and
+status pill, with only a card's controls in `yours.css`; Team Skills itself is not changed by it.
+It opens on "Browse by category" and a tile opens that category's page, as above. A skill files
+under its folder: a folder that plainly names one of the ten areas takes that area, and any other
+is named in its own words the way the Community catalog names categories ("Autonomous AI Agents",
+not "Autonomous Ai Agents"); a team skill files under the team's listing. The toolbar holds the
+search, an origin switch (All, then Yours, Team Skills, Community and Built in with their counts;
+an origin the agent has nothing from is left out, and the switch with it when only one is left),
+the category popover on the "All skills" page, then the list's own tools (update all, the bulk
+switch). A page lists by "Most used" (this agent's own activity, then by name) or by "Name";
+until the agent has used any of its skills it lists by name with no Sort menu, as Team Skills
+leaves "Most used" off where there is no use to rank by. A card is a Team Skills card: the name (the lock opposite it when the user locked the skill), the
+description, the category tag where the page lists several categories, then the byline ("Yours ·
+Activity 31", the activity left off at zero) and one row of controls: "Share to Team Skills", or
+the "Shared with team" pill once the team lists it as the viewer's, on the agent's own skills;
+"Update vN" on a team skill with an update; and the switch. That row keeps an xs button's height
+on every card, the pill included, so the hairlines in a row stay level. The whole card opens the
+catalog's details dialog. An agent with no skills gets one `EmptyState` saying where they will
+come from, with no count or sort over it.
 
 **Sheet.** `components/ui/sheet` at the routines sheet's width, with its own motion. Header: an
 initials tile, the name, a status `Badge`, the byline. A not-live skill opens with an `Alert`

@@ -90,11 +90,7 @@ export const ruTeamSkills: TeamSkillsTranslations = {
     empty: 'Навыков команды пока нет',
     emptyHint: 'Здесь появятся навыки, которыми поделятся ваши коллеги.',
     loadFailed: 'Не удалось загрузить навыки команды.',
-    yoursSubtitle: 'Навыки этого агента. Здесь можно включить или выключить каждый.',
-    browse: 'Обзор по категориям',
-    categoryCount: count => plural(count, 'категория', 'категории', 'категорий'),
-    uncategorized: 'Без категории',
-    elsewhere: count => `Показать ${plural(count, 'совпадение', 'совпадения', 'совпадений')} в других категориях`
+    yoursSubtitle: 'Навыки этого агента. Здесь можно включить или выключить каждый.'
   },
   categories: {
     title: 'Категории',

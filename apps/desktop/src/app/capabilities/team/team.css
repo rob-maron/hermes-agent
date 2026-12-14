@@ -220,72 +220,6 @@
 
 /* ── Category tiles ───────────────────────────────────────────────────────────────────────── */
 
-/* Three tiles to a row, as the cards under them, and fewer once a tile would be too narrow to
-   read its category's name. */
-.team-tiles {
-  display: grid;
-  /* token-exempt: the narrowest a tile reads at */
-  grid-template-columns: repeat(
-    auto-fill,
-    minmax(max(15rem, calc((100% - 2 * var(--portal-settings-card-pad)) / 3)), 1fr)
-  );
-  gap: var(--portal-settings-card-pad);
-}
-
-/* A tile is a card of the same family, pressed as a whole: the category's badge, its name over how
-   many skills it holds, and a chevron that says it opens. */
-.team-tile {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--portal-space-compact);
-  padding: 1.125rem;
-  border-radius: var(--portal-radius-settings-card);
-  background: var(--portal-surface-card);
-  text-align: start;
-}
-
-.team-tile:is(:hover, :focus-visible) {
-  background:
-    linear-gradient(var(--portal-surface-row-hover), var(--portal-surface-row-hover)), var(--portal-surface-card);
-}
-
-.team-tile:focus-visible {
-  outline: var(--portal-focus-ring-width) solid var(--portal-focus-ring-color);
-  outline-offset: calc(var(--portal-focus-ring-width) * -1);
-}
-
-.team-tile-text {
-  display: grid;
-  min-width: 0;
-}
-
-.team-tile-name {
-  overflow: hidden;
-  color: var(--ui-text-primary);
-  font-size: var(--portal-type-section-size);
-  font-weight: var(--portal-weight-medium);
-  line-height: var(--portal-settings-section-line);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.team-tile-count {
-  color: var(--portal-text-secondary);
-  font-size: var(--portal-type-meta-size);
-}
-
-.team-tile-chevron {
-  width: 1rem;
-  height: 1rem;
-  color: var(--portal-text-tertiary);
-}
-
-:dir(rtl) .team-tile-chevron {
-  transform: scaleX(-1);
-}
-
 /* The Popular shelf shows three cards and a third of the next: the clipped card says there is more.
    The row fades at an edge only while cards are hidden behind it. */
 .team-popular-track {
@@ -361,12 +295,31 @@
   border-radius: var(--portal-radius-settings-card);
 }
 
-/* The name leads the card; a shelf rank sits opposite it. */
-.team-card-head {
+/* The category leads the card: its badge and name, the card's marks (Recommended, a shelf rank,
+   a lock) opposite them. A long name truncates before the marks give way. */
+.team-card-category {
   display: flex;
   min-width: 0;
   align-items: center;
   gap: var(--portal-space-compact);
+  margin-bottom: 0.25rem;
+  color: var(--portal-text-secondary);
+  font-size: var(--portal-type-meta-size);
+}
+
+.team-card-category-label {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.team-card-marks {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--portal-space-tight);
+  margin-inline-start: auto;
 }
 
 .team-card-rank {
@@ -374,20 +327,6 @@
   color: var(--portal-text-brand);
   font-size: var(--portal-type-meta-size);
   font-weight: var(--portal-weight-medium);
-}
-
-/* The team's Recommended mark, then the category where the page lists skills from more than one.
-   A narrow card wraps them rather than clip the category; a card with neither has no row. */
-.team-card-tags {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--portal-space-tight);
-}
-
-.team-card-tags:empty {
-  display: none;
 }
 
 .team-icon-badge {

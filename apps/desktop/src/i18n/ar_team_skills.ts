@@ -92,11 +92,7 @@ export const arTeamSkills: TeamSkillsTranslations = {
     empty: 'لا توجد مهارات للفريق بعد',
     emptyHint: 'ستظهر هنا المهارات التي يشاركها زملاؤك.',
     loadFailed: 'تعذّر تحميل مهارات الفريق.',
-    yoursSubtitle: 'مهارات هذا الوكيل. شغّل كل مهارة أو أوقفها من هنا.',
-    browse: 'تصفّح حسب الفئة',
-    categoryCount: count => counted(count, 'فئة واحدة', 'فئتان', 'فئات', 'فئة'),
-    uncategorized: 'بلا فئة',
-    elsewhere: count => `عرض ${counted(count, 'نتيجة واحدة', 'نتيجتين', 'نتائج', 'نتيجة')} في الفئات الأخرى`
+    yoursSubtitle: 'مهارات هذا الوكيل. شغّل كل مهارة أو أوقفها من هنا.'
   },
   categories: {
     title: 'الفئات',

@@ -1,5 +1,6 @@
 import type { TranslationOverrides } from './define-locale'
 import { zhTeamSkills } from './zh_team_skills'
+import { zhYourSkills } from './zh_your_skills'
 
 export const zhCatalog = {
   add: '添加',
@@ -105,7 +106,8 @@ export const zhCatalog = {
       unknown: '结果未知', completed: '已完成', failed: '操作被拒绝'
     }
   },
-  team: zhTeamSkills
+  team: zhTeamSkills,
+  yours: zhYourSkills
 } satisfies TranslationOverrides['catalog']
 
 export const zhSkillDeepLink = {

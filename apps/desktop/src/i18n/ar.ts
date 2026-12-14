@@ -12,6 +12,7 @@ import { arFirstRun } from './ar_first_run'
 import { arInbox } from './ar_inbox'
 import { arSettings } from './ar_settings'
 import { arTeamSkills } from './ar_team_skills'
+import { arYourSkills } from './ar_your_skills'
 import { defineLocale, type TranslationOverrides } from './define-locale'
 import { portalComposerCopy } from './portal-composer-copy'
 import { simplifiedAgentsCopy } from './simplified-agents'
@@ -54,6 +55,7 @@ export const arOverrides = {
 
   catalog: {
     team: arTeamSkills,
+    yours: arYourSkills,
     searchCategories: 'البحث في الفئات',
     noCategoryMatches: (query: string) => `لا توجد فئات تطابق «${query}».`,
     clearSearch: 'مسح البحث',

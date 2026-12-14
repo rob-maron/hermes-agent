@@ -75,11 +75,7 @@ export const jaTeamSkills: TeamSkillsTranslations = {
     empty: 'チームスキルはまだありません',
     emptyHint: 'チームメイトが共有したスキルがここに表示されます。',
     loadFailed: 'チームスキルを読み込めませんでした。',
-    yoursSubtitle: 'このエージェントが持っているスキルです。ここで個別にオン・オフを切り替えられます。',
-    browse: 'カテゴリから探す',
-    categoryCount: count => `${count} 件のカテゴリ`,
-    uncategorized: '未分類',
-    elsewhere: count => `ほかのカテゴリの一致 ${count} 件を表示`
+    yoursSubtitle: 'このエージェントが持っているスキルです。ここで個別にオン・オフを切り替えられます。'
   },
   categories: {
     title: 'カテゴリ',

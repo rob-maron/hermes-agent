@@ -1,4 +1,5 @@
 import { deTeamSkills } from './de_team_skills'
+import { deYourSkills } from './de_your_skills'
 import type { TranslationOverrides } from './define-locale'
 
 // Provider-source copy for Capabilities > Skills, wired into de.ts as `catalog`.
@@ -39,5 +40,6 @@ export const deCatalog = {
       unknown: 'Ergebnis unbekannt', completed: 'Abgeschlossen', failed: 'Vorgang abgelehnt'
     }
   },
-  team: deTeamSkills
+  team: deTeamSkills,
+  yours: deYourSkills
 } satisfies TranslationOverrides['catalog']

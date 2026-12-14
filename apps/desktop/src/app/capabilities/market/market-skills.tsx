@@ -17,7 +17,6 @@ import { useTeamAgents } from '../team/team-agents'
 import { useTeamBrowse } from '../team/team-browse'
 import { TeamSkillsContext, type TeamSkillsView } from '../team/team-context'
 import { TeamDirectory, TeamGridSkeleton, TeamShareButton } from '../team/team-directory'
-import { categoryTiles, openedTile } from '../team/team-filtering'
 import { TeamSkillSheet } from '../team/team-sheet'
 import {
   byMost,
@@ -28,7 +27,9 @@ import {
   type TeamSource,
   topSkills
 } from '../team/team-skill'
-import { teamTileLabel } from '../team/team-tiles'
+import { yourSkills } from '../yours/your-skill'
+import { useYoursBrowse } from '../yours/yours-browse'
+import { YoursDirectory } from '../yours/yours-directory'
 
 import { MarketCommunity } from './market-community'
 import type { SkillsMarket } from './market-navigation'
@@ -156,8 +157,9 @@ function SourceNotices({ parts }: { parts: SkillCatalogFrame }) {
 
 /** The Skills directory: "Hermes Market › Skills" over a switch between the agent's own skills, the
  *  team's (while a team source is offered) and the public catalog (Community). It opens on the
- *  team's skills, or on the agent's own where there is no team. A category of the team's skills
- *  is a step of the trail; a category page of the catalog owns the page head while it is open. */
+ *  team's skills, or on the agent's own where there is no team. A category of the team's skills,
+ *  or of the agent's own, is a step of the trail; a category page of the catalog owns the page
+ *  head while it is open. */
 function SkillsDirectory({ drilldown, market, parts, skills, source }: SkillsViewProps & { drilldown: boolean }) {
   const { t } = useI18n()
   const copy = t.catalog.team
@@ -165,13 +167,15 @@ function SkillsDirectory({ drilldown, market, parts, skills, source }: SkillsVie
   // Until the sources answer, no team source may only mean "not yet".
   const [view, setView] = useMarketSkillsView(parts.sourcesPending && !source.offered ? null : source.offered)
   const browse = useTeamBrowse()
+  const yoursBrowse = useYoursBrowse()
   const team = view === 'sources'
-  const tile = team ? openedTile(categoryTiles(skills), browse.page) : null
+  const own = view === 'yours'
+  const mine = yourSkills(parts.owned, parts.shareable, parts.teamEntries)
   const [sharing] = source.sharing
 
   const heads = {
     discover: { description: copy.market.communityInfo, title: copy.market.community },
-    sources: { description: d.subtitle(source.organization), title: tile ? teamTileLabel(tile, copy) : d.title },
+    sources: { description: d.subtitle(source.organization), title: d.title },
     yours: { description: d.yoursSubtitle, title: d.views.yours }
   }
 
@@ -187,6 +191,8 @@ function SkillsDirectory({ drilldown, market, parts, skills, source }: SkillsVie
                 onShare={skill => void parts.controller.share(sharing.id, skill.name)}
                 skills={parts.shareable}
               />
+            ) : own ? (
+              market.owner
             ) : undefined
           }
           breadcrumb={
@@ -194,9 +200,7 @@ function SkillsDirectory({ drilldown, market, parts, skills, source }: SkillsVie
               <PageBreadcrumb
                 items={[
                   { label: MARKET_TITLE, onClick: () => market.navigation.show('all') },
-                  ...(tile
-                    ? [{ label: d.skillsCrumb, onClick: () => browse.open(null) }, { label: head.title }]
-                    : [{ label: d.skillsCrumb }])
+                  { label: d.skillsCrumb }
                 ]}
                 label={MARKET_TITLE}
               />
@@ -224,11 +228,21 @@ function SkillsDirectory({ drilldown, market, parts, skills, source }: SkillsVie
       {view === 'sources' && (
         <TeamDirectory browse={browse} providers={parts.providers} skills={skills} source={source} />
       )}
-      {view === 'yours' && (
-        <PageToolsBar action={market.owner} key="yours" title={head.title}>
-          {parts.yours}
-        </PageToolsBar>
-      )}
+      {own &&
+        parts.yours(list => (
+          <YoursDirectory
+            browse={yoursBrowse}
+            controls={{
+              busy: Boolean(parts.controller.state),
+              share: skill => sharing && void parts.controller.share(sharing.id, skill.entry.name),
+              shareTo: sharing?.label ?? null,
+              toggle: skill => skill.info && parts.toggle(skill.info),
+              update: skill => void parts.controller.begin(skill.entry, 'update')
+            }}
+            list={list}
+            skills={mine}
+          />
+        ))}
       {view === 'discover' && (
         <PageToolsBar action={market.scope} hidden={drilldown} key="discover" title={head.title}>
           {parts.browser}

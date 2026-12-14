@@ -79,11 +79,7 @@ export const deTeamSkills: TeamSkillsTranslations = {
     empty: 'Noch keine Team-Skills',
     emptyHint: 'Skills, die Ihre Teammitglieder teilen, erscheinen hier.',
     loadFailed: 'Team-Skills konnten nicht geladen werden.',
-    yoursSubtitle: 'Die Skills dieses Agenten. Hier schalten Sie jeden einzeln ein oder aus.',
-    browse: 'Nach Kategorie durchsuchen',
-    categoryCount: count => plural(count, 'Kategorie', 'Kategorien'),
-    uncategorized: 'Ohne Kategorie',
-    elsewhere: count => `${count} Treffer in anderen Kategorien anzeigen`
+    yoursSubtitle: 'Die Skills dieses Agenten. Hier schalten Sie jeden einzeln ein oder aus.'
   },
   categories: {
     title: 'Kategorien',

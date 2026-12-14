@@ -1434,15 +1434,30 @@ describe('Hermes Market header and tools bar', { timeout: 60_000 }, () => {
     expect(window.document.querySelector('.portal-page-header-description')?.textContent).toBe(market.subtitle)
   })
 
-  it('gives Plugins and Skills a tools bar and the overview none, keeping Connections at one row', async () => {
-    for (const path of ['/capabilities?tab=plugins', '/capabilities?tab=skills']) {
-      await renderCapabilities(path)
+  it('gives Plugins a tools bar, Your skills its directory toolbar and the overview none, keeping Connections at one row', async () => {
+    await renderCapabilities('/capabilities?tab=plugins')
 
-      // One bar of the view's own, never a second row under a tab row.
-      expect(window.document.querySelector('[data-secondary]')).toBeNull()
-      expect(slot('page-sticky-row-secondary')).toBeNull()
-      cleanup()
-    }
+    // One bar of the view's own, never a second row under a tab row.
+    expect(window.document.querySelector('[data-secondary]')).toBeNull()
+    expect(slot('page-sticky-row-secondary')).toBeNull()
+    cleanup()
+
+    // Skills opens on Your skills here (no team source), which carries the directory's own toolbar
+    // as Team Skills does: still one row, and no tools bar or second row above it.
+    await act(async () => {
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={['/capabilities?tab=skills']}>
+            <CapabilitiesPage />
+          </MemoryRouter>
+        </QueryClientProvider>
+      )
+    })
+    await waitFor(() => expect(window.document.querySelector('[data-yours-page] .team-toolbar')).not.toBeNull())
+    expect(toolsBar()).toBeNull()
+    expect(window.document.querySelector('[data-secondary]')).toBeNull()
+    expect(slot('page-sticky-row-secondary')).toBeNull()
+    cleanup()
 
     await act(async () => {
       render(

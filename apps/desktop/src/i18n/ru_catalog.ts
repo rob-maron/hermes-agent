@@ -1,5 +1,6 @@
 import type { TranslationOverrides } from './define-locale'
 import { ruTeamSkills } from './ru_team_skills'
+import { ruYourSkills } from './ru_your_skills'
 
 const resultWord = (count: number) => {
   const n = Math.abs(count) % 10
@@ -113,7 +114,8 @@ export const ruCatalog = {
       unknown: 'Результат неизвестен', completed: 'Завершено', failed: 'Операция отклонена'
     }
   },
-  team: ruTeamSkills
+  team: ruTeamSkills,
+  yours: ruYourSkills
 } satisfies TranslationOverrides['catalog']
 
 export const ruSkillDeepLink = {

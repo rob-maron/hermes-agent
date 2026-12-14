@@ -1,5 +1,6 @@
 import type { TranslationOverrides } from './define-locale'
 import { jaTeamSkills } from './ja_team_skills'
+import { jaYourSkills } from './ja_your_skills'
 
 export const jaCatalog = {
   add: '追加',
@@ -107,7 +108,8 @@ export const jaCatalog = {
       unknown: '結果不明', completed: '完了', failed: '操作が拒否されました'
     }
   },
-  team: jaTeamSkills
+  team: jaTeamSkills,
+  yours: jaYourSkills
 } satisfies TranslationOverrides['catalog']
 
 export const jaSkillDeepLink = {

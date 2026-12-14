@@ -73,11 +73,7 @@ export const zhTeamSkills: TeamSkillsTranslations = {
     empty: '还没有团队技能',
     emptyHint: '同事共享的技能会显示在这里。',
     loadFailed: '无法加载团队技能。',
-    yoursSubtitle: '这个智能体拥有的技能。可在这里逐个开启或关闭。',
-    browse: '按分类浏览',
-    categoryCount: count => `${count} 个分类`,
-    uncategorized: '未分类',
-    elsewhere: count => `显示其他分类中的 ${count} 项匹配`
+    yoursSubtitle: '这个智能体拥有的技能。可在这里逐个开启或关闭。'
   },
   categories: {
     title: '分类',

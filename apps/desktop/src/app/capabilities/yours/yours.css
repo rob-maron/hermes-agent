@@ -1,0 +1,41 @@
+/* Your skills (redesign only): the agent's own skills on the directory Team Skills uses. The
+   directory, its toolbar, tiles, shelves and cards are team.css's; this file holds only what a
+   card of the agent's own skill adds. Every value is a token (tokens/*.css). */
+
+/* A card's controls sit in one row at the footer's end: the share or the update, then the switch.
+   The row holds an xs button's height (a 16px line on 2px padding, button.tsx) whether or not one is
+   there, so a card with only its switch keeps its footer hairline level with its neighbours'. */
+.yours-card-controls {
+  display: inline-flex;
+  min-block-size: 1.25rem;
+  align-items: center;
+  gap: var(--portal-space-compact);
+}
+
+/* The "Shared with team" pill rides the xs button's 16px line at the micro step: the Badge's own
+   line height loses to its text size class and inherits the page's 18px, which made it 22px tall
+   and pushed its card's hairline 2px above the rest of the row. */
+.yours-card-controls > [data-slot='badge'] {
+  line-height: calc(4 / 3);
+}
+
+/* The lock sits opposite the name, above the card's own click target so its hint can be read. */
+.yours-card-lock {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--portal-text-tertiary);
+}
+
+.yours-card-lock > svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* The list's own tools (update all, the bulk switch) close the toolbar. */
+.yours-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--portal-space-tight);
+  margin-inline-start: auto;
+}

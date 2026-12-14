@@ -16,6 +16,7 @@ import { zhHantFirstRun } from './zh-hant_first_run'
 import { zhHantInbox } from './zh-hant_inbox'
 import { zhHantSettings } from './zh-hant_settings'
 import { zhHantTeamSkills } from './zh-hant_team_skills'
+import { zhHantYourSkills } from './zh-hant_your_skills'
 
 export const zhHantOverrides = {
   githubPrLink: {
@@ -56,6 +57,7 @@ export const zhHantOverrides = {
 
   catalog: {
     team: zhHantTeamSkills,
+    yours: zhHantYourSkills,
     searchCategories: '搜尋分類',
     noCategoryMatches: (query: string) => `沒有符合「${query}」的分類。`,
     clearSearch: '清除搜尋',

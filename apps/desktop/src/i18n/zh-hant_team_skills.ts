@@ -73,11 +73,7 @@ export const zhHantTeamSkills: TeamSkillsTranslations = {
     empty: '還沒有團隊技能',
     emptyHint: '同事分享的技能會顯示在這裡。',
     loadFailed: '無法載入團隊技能。',
-    yoursSubtitle: '這個智慧體擁有的技能。可在這裡逐一開啟或關閉。',
-    browse: '依分類瀏覽',
-    categoryCount: count => `${count} 個分類`,
-    uncategorized: '未分類',
-    elsewhere: count => `顯示其他分類中的 ${count} 項符合結果`
+    yoursSubtitle: '這個智慧體擁有的技能。可在這裡逐一開啟或關閉。'
   },
   categories: {
     title: '分類',

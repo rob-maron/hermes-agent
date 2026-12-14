@@ -1,4 +1,5 @@
 import { enTeamSkills } from './en_team_skills'
+import { enYourSkills } from './en_your_skills'
 import type { CatalogTranslations } from './types_catalog'
 
 export const enCatalog: CatalogTranslations = {
@@ -127,6 +128,7 @@ export const enCatalog: CatalogTranslations = {
     }
   },
   team: enTeamSkills,
+  yours: enYourSkills,
   toolsets: {
     mostUsed: 'Most used',
     mostUsedBlurb: 'The toolsets Hermes reaches for most on this profile.',

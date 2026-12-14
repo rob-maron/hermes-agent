@@ -19,9 +19,9 @@ import { MarketGroupHeading, MarketLink, MarketSectionHeading } from './market-s
 /** How many plugins of each tier the overview shows; the Plugins view lists them all. */
 const TIER_SHOWN = 3
 
-/** One verified or official plugin: its cover art (its logo when it has none), name and
- *  description, then its tags and its install control (or, once installed, the switch the Plugins
- *  view gives it). The whole card opens its detail. */
+/** One verified or official plugin: its cover art (its logo when it has none), its logo beside
+ *  its name, its description, then its tags and its install control (or, once installed, the
+ *  switch the Plugins view gives it). The whole card opens its detail. */
 function MarketPluginCard({ entry, parts }: { entry: CatalogEntry; parts: CatalogPreviewParts }) {
   const name = catalogLabel(entry.name)
 
@@ -37,14 +37,18 @@ function MarketPluginCard({ entry, parts }: { entry: CatalogEntry; parts: Catalo
         )}
       </div>
       <div className="market-plugin-copy">
-        <RowButton
-          aria-haspopup="dialog"
-          aria-label={name}
-          className="market-card-open"
-          onClick={() => parts.onOpen?.(entry)}
-        >
-          <h4>{name}</h4>
-        </RowButton>
+        {/* The logo beside the name, as on the Plugins view's cards. */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <CatalogLogo entry={entry} key={entry.logoUrl} />
+          <RowButton
+            aria-haspopup="dialog"
+            aria-label={name}
+            className="market-card-open"
+            onClick={() => parts.onOpen?.(entry)}
+          >
+            <h4>{name}</h4>
+          </RowButton>
+        </div>
         <p>{entry.description}</p>
       </div>
       <footer className="market-plugin-footer">

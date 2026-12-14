@@ -78,11 +78,7 @@ export const esTeamSkills: TeamSkillsTranslations = {
     empty: 'Aún no hay skills del equipo',
     emptyHint: 'Las skills que compartan tus compañeros aparecerán aquí.',
     loadFailed: 'No se pudieron cargar las skills del equipo.',
-    yoursSubtitle: 'Las skills que tiene este agente. Activa o desactiva cada una aquí.',
-    browse: 'Explorar por categoría',
-    categoryCount: count => plural(count, 'categoría', 'categorías'),
-    uncategorized: 'Sin categoría',
-    elsewhere: count => `Ver ${plural(count, 'resultado', 'resultados')} en otras categorías`
+    yoursSubtitle: 'Las skills que tiene este agente. Activa o desactiva cada una aquí.'
   },
   categories: {
     title: 'Categorías',

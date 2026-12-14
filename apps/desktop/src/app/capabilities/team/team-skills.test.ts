@@ -5,19 +5,14 @@ import type { CatalogEntry } from '../catalog/catalog-data'
 import { teamCategory } from './team-categories'
 import {
   categoryGroups,
-  categoryTiles,
-  EVERY_SKILL,
   filterTeamSkills,
-  NO_CATEGORY,
   NO_FILTERS,
-  openedTile,
   popularSkills,
   statusCounts,
   teamSort,
-  teamSorts,
-  tileSkills
+  teamSorts
 } from './team-filtering'
-import { teamSkills, topSkills } from './team-skill'
+import { teamSkills } from './team-skill'
 
 type Row = {
   name: string
@@ -166,56 +161,18 @@ describe('the Team Skills directory', () => {
     expect(categoryGroups(teamSkills([entry({ name: 'plain' })]))).toEqual([])
   })
 
-  it('opens on a tile for every skill, one per category in a fixed order, and one for the skills with none', () => {
-    const tiles = categoryTiles(skills)
-
-    // The ten areas keep their own order, any other category follows.
-    expect(tiles.map(tile => [tile.id, tile.count])).toEqual([
-      [EVERY_SKILL, 7],
-      ['engineering', 2],
-      ['devops', 1],
-      [NO_CATEGORY, 4]
-    ])
-    // A tile's page holds its skills as the source lists them, and shows them in the team's order.
-    const sort = teamSort(null, skills)
-
-    expect(names(tileSkills(skills, 'engineering'))).toEqual(['quiet', 'busy'])
-    expect(names(filterTeamSkills(tileSkills(skills, 'engineering'), NO_FILTERS, sort))).toEqual(['busy', 'quiet'])
-    expect(names(filterTeamSkills(tileSkills(skills, NO_CATEGORY), NO_FILTERS, sort))).toEqual([
-      'stale',
-      'local',
-      'uncounted',
-      'pulled'
-    ])
-    expect(tileSkills(skills, EVERY_SKILL)).toBe(skills)
-
-    // A page id no skill answers to (a category that emptied) is the tiles again.
-    expect(openedTile(tiles, 'devops')?.count).toBe(1)
-    expect(openedTile(tiles, 'marketing')).toBeNull()
-    expect(openedTile(tiles, null)).toBeNull()
-  })
-
-  it('has no tiles when no skill carries a category: the directory is then one page of every skill', () => {
-    expect(categoryTiles(teamSkills([entry({ name: 'plain' }), entry({ name: 'bare', usage: 3 })]))).toEqual([])
-  })
-
-  it('ranks Popular by count alone, live skills at the threshold only, and hides it under three', () => {
-    expect(names(topSkills(skills, 'used'))).toEqual(['busy', 'stale', 'picked', 'local', 'quiet'])
-    expect(popularSkills(skills)?.measure).toBe('used')
-    expect(names(popularSkills(skills)?.skills ?? [])).toEqual(['busy', 'stale', 'picked', 'local'])
-    expect(
-      popularSkills(skills.filter(skill => skill.entry.name !== 'local' && skill.entry.name !== 'picked'))
-    ).toBeNull()
-
-    // Where too few skills show enough use for a shelf, it ranks by installs.
-    const mostlyKept = teamSkills([
-      entry({ name: 'seen', usage: 20, installs: 25 }),
-      entry({ name: 'wide', installs: 60 }),
-      entry({ name: 'fair', installs: 30 })
+  it('ranks Popular by installs alone, live skills at the threshold only, and hides it under three', () => {
+    const team = teamSkills([
+      entry({ name: 'seen', usage: 90, installs: 25 }),
+      entry({ name: 'wide', usage: 2, installs: 60 }),
+      entry({ name: 'fair', installs: 30 }),
+      entry({ name: 'few', usage: 40, installs: 14 }),
+      entry({ name: 'pulled', installs: 99, status: 'taken_down' })
     ])
 
-    expect(popularSkills(mostlyKept)?.measure).toBe('installed')
-    expect(names(popularSkills(mostlyKept)?.skills ?? [])).toEqual(['wide', 'fair', 'seen'])
+    expect(popularSkills(team)?.measure).toBe('installed')
+    expect(names(popularSkills(team)?.skills ?? [])).toEqual(['wide', 'fair', 'seen'])
+    expect(popularSkills(team.filter(skill => skill.entry.name !== 'fair'))).toBeNull()
   })
 
   it('opens on Most used where the source shows use, and on Most installed where it shows none', () => {

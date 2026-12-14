@@ -1,5 +1,6 @@
 import type { TranslationOverrides } from './define-locale'
 import { frTeamSkills } from './fr_team_skills'
+import { frYourSkills } from './fr_your_skills'
 
 // Provider-source copy for Capabilities > Skills, wired into fr.ts as `catalog`.
 export const frCatalog = {
@@ -41,5 +42,6 @@ export const frCatalog = {
       unknown: 'Résultat inconnu', completed: 'Terminée', failed: 'Opération refusée'
     }
   },
-  team: frTeamSkills
+  team: frTeamSkills,
+  yours: frYourSkills
 } satisfies TranslationOverrides['catalog']

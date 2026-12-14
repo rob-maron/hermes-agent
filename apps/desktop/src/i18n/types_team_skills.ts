@@ -106,13 +106,6 @@ export interface TeamSkillsTranslations {
     loadFailed: string
     /** The line under "Your skills". */
     yoursSubtitle: string
-    /** The heading over the category tiles, and how many there are. */
-    browse: string
-    categoryCount: (count: number) => string
-    /** The tile and page of the skills that carry no category. */
-    uncategorized: string
-    /** A search inside one category that finds nothing there: the way to its matches elsewhere. */
-    elsewhere: (count: number) => string
   }
   categories: {
     title: string

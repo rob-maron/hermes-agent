@@ -18,7 +18,7 @@ import { skillSearchTerms } from '../skills/skills-data'
 
 import { CatalogAddButton } from './catalog-add-button'
 import { CatalogAlert } from './catalog-alert'
-import { CatalogBrowser } from './catalog-browser'
+import { CatalogBrowser, type CatalogOwnList } from './catalog-browser'
 import type { CatalogEntry } from './catalog-data'
 import type { SourceMore } from './catalog-discovery'
 import { useProviderAction } from './provider-action'
@@ -65,13 +65,23 @@ interface SkillCatalogProps {
   ownList?: Pick<SkillCatalogProps, 'actions' | 'renderInstalledAction' | 'renderToggle'>
 }
 
+/** One of the agent's own skills: its catalog entry, and the installed skill behind it. */
+export interface OwnedSkill {
+  entry: CatalogEntry
+  skill?: SkillInfo
+}
+
 /** What a page that frames the catalog is handed. */
 export interface SkillCatalogFrame {
   /** The public catalog's browser, wired as this catalog wires it, without the sources' rows. */
   browser: ReactNode
-  /** The agent's own skills as its settings list them (what it has from the sources included),
-   *  each with its switch. */
-  yours: ReactNode
+  /** The agent's own skills (what it has from the sources included), drawn by the page: the
+   *  catalog's browser keeps their details dialog and hands `render` the rest. */
+  yours: (render: (list: CatalogOwnList) => ReactNode) => ReactNode
+  /** Those skills: each installed entry with the skill it stands for, once the list has it. */
+  owned: OwnedSkill[]
+  /** A skill's on/off switch, as the agent's own list carries it. */
+  toggle: (skill: SkillInfo) => ReactNode
   /** The offered plugin-served sources. */
   sources: CatalogSource[]
   /** No bootstrap has answered yet, so `sources` is not known to be empty. */
@@ -211,6 +221,12 @@ const browserFeed = memoArgs(
 
 const teamRows = memoArgs((entries: CatalogEntry[]) => entries.filter(entry => entry.provider))
 
+const ownedSkills = memoArgs((entries: CatalogEntry[], catalog: InstalledCatalog): OwnedSkill[] =>
+  entries.filter(catalog.isInstalled).map(entry => ({ entry, skill: catalog.skillsById.get(entry.id) }))
+)
+
+const NO_TOGGLE = () => null
+
 const shareableSkills = memoArgs((skills: SkillInfo[]) => skills.filter(skill => isEditableProvenance(skill.provenance)))
 
 /** A framed catalog loads every row its sources serve (the page filters them itself). */
@@ -299,7 +315,7 @@ function ScopedSkillCatalog({
   view,
   onViewChange,
   frame,
-  ownList
+  ownList: ownTools
 }: SkillCatalogProps) {
   const { t } = useI18n()
   const h = t.skills.hub
@@ -434,16 +450,17 @@ function ScopedSkillCatalog({
     <ProviderReviewDialog controller={providerAction} key={`${providerAction.state!.identifier}:${providerAction.state!.action}`} profile={profile} target={installTarget} />
   )
 
-  // The catalog's browser. `own` is a framed catalog's second one: the agent's own list, which
-  // lists what it has from the sources too, in the page frame, with its own controls.
-  const renderBrowser = (own: boolean) => {
+  // The catalog's browser. `ownList` makes it a framed catalog's second one: the agent's own list,
+  // which lists what it has from the sources too and is drawn by the page, with its own controls.
+  const renderBrowser = (ownList?: (list: CatalogOwnList) => ReactNode) => {
+    const own = Boolean(ownList)
     const feed = browserFeed(framed && !own, catalog, entries, providerSources, providers.sourceMore)
-    const ownAction = own ? ownList?.renderInstalledAction : renderInstalledAction
-    const toggleOf = own ? ownList?.renderToggle : renderToggle
+    const ownAction = own ? ownTools?.renderInstalledAction : renderInstalledAction
+    const toggleOf = own ? ownTools?.renderToggle : renderToggle
 
     return (
     <CatalogBrowser
-      actions={own ? ownList?.actions : actions}
+      actions={own ? ownTools?.actions : actions}
       agentLayout={own || agentLayout}
       detailSuppressed={reviewing}
       drilldownActive={drilldownActive}
@@ -476,9 +493,11 @@ function ScopedSkillCatalog({
       onDrilldownChange={onDrilldownChange}
       onInstall={install}
       onlySources={shownView === 'sources' ? offered.ids : undefined}
-      onQueryChange={onQueryChange}
+      onQueryChange={own ? undefined : onQueryChange}
+      ownList={ownList}
       pageFrame={own || pageFrame}
-      query={query}
+      // The page that draws the agent's own list searches it itself.
+      query={own ? '' : query}
       renderDetailPane={entry => {
         const skill = catalog.skillsById.get(entry.id)
 
@@ -536,7 +555,7 @@ function ScopedSkillCatalog({
     )
   }
 
-  const browser = renderBrowser(false)
+  const browser = renderBrowser()
 
   if (frame) {
     return (
@@ -553,8 +572,10 @@ function ScopedSkillCatalog({
           shareable: sharing.length ? shareableSkills(skills) : NO_SKILLS,
           sources: providerSources,
           sourcesPending: officialPending && providerSources.length === 0,
+          owned: ownedSkills(entries, catalog),
           teamEntries: teamRows(entries),
-          yours: renderBrowser(true)
+          toggle: ownTools?.renderToggle ?? NO_TOGGLE,
+          yours: renderBrowser
         })}
       </>
     )

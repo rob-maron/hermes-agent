@@ -135,6 +135,22 @@ interface CatalogBrowserProps {
   /** Show only these sources' entries, as a fixed source filter the source facet does not offer
    *  (the Skills page's view of plugin-served sources). */
   onlySources?: string[]
+  /** An agent-layout list its page draws itself (Hermes Market's "Your skills"): the browser keeps
+   *  the selection and the details dialog, and hands over the rest. */
+  ownList?: (list: CatalogOwnList) => ReactNode
+}
+
+/** What the browser hands a page that draws an agent's own list itself. */
+export interface CatalogOwnList {
+  /** The entry's details dialog, paging through `order` (the entries as the page lists them). */
+  dialog: (order: CatalogEntry[]) => ReactNode
+  /** What the list has to say before its entries: a load that failed. */
+  notice: ReactNode
+  open: (entry: CatalogEntry) => void
+  /** The installed list has not answered yet. */
+  pending: boolean
+  /** The list's own tools (update all, the bulk switch). */
+  tools: ReactNode
 }
 
 const showCatalogDetail = (open: boolean, suppressed?: boolean) => open && !suppressed
@@ -905,6 +921,7 @@ interface AgentCatalogProps extends Pick<
   | 'installedFailed'
   | 'notice'
   | 'installedOnly'
+  | 'ownList'
   | 'pageFrame'
   | 'sources'
 > {
@@ -1057,6 +1074,7 @@ function AgentCatalog({
   installedFailed,
   notice,
   installedOnly,
+  ownList,
   pageFrame,
   sources,
   entries,
@@ -1102,6 +1120,28 @@ function AgentCatalog({
   const open = (entry: CatalogEntry) => {
     onSelect(entry.id)
     onDetailOpenChange(true)
+  }
+
+  const dialog = (order: CatalogEntry[]) =>
+    selected && (
+      <CatalogDetailDialog
+        onEscapeKeyDown={event => {
+          if (onDetailEscape?.()) {
+            event.preventDefault()
+          }
+        }}
+        onOpenChange={onDetailOpenChange}
+        onSelect={onSelect}
+        open={detailOpen}
+        order={order}
+        selectedId={selected.id}
+      >
+        {details}
+      </CatalogDetailDialog>
+    )
+
+  if (ownList) {
+    return ownList({ dialog, notice, open, pending: installedPending, tools: actions })
   }
 
   const search = (
@@ -1204,22 +1244,7 @@ function AgentCatalog({
         />
       )}
       <InstalledListLibraryLink label={banner.browse} shown={Boolean(installedOnly)} to={browse} />
-      {selected && (
-        <CatalogDetailDialog
-          onEscapeKeyDown={event => {
-            if (onDetailEscape?.()) {
-              event.preventDefault()
-            }
-          }}
-          onOpenChange={onDetailOpenChange}
-          onSelect={onSelect}
-          open={detailOpen}
-          order={entries}
-          selectedId={selected.id}
-        >
-          {details}
-        </CatalogDetailDialog>
-      )}
+      {dialog(entries)}
     </div>
   )
 
@@ -1353,6 +1378,34 @@ function CatalogDetailOverlay({
     </CatalogDetailDialog>
   )
 }
+/** Keeps a browser's selection in step with its query and its deep link. Clearing the query only
+ *  widens results, and a deep link clears it while selecting its target; a deep link asks to open
+ *  one entry, and the selection stays local afterwards. */
+function useSelectionFollows(
+  selectedEntryId: string | null | undefined,
+  deferredQuery: string,
+  select: (id: string | null) => void,
+  setDetailOpen: (open: boolean) => void,
+  setLimit: (limit: number) => void
+) {
+  useEffect(() => {
+    setLimit(PAGE_SIZE)
+
+    if (deferredQuery) {
+      select(null)
+    }
+  }, [deferredQuery, select, setLimit])
+
+  useEffect(() => {
+    if (!selectedEntryId) {
+      return
+    }
+
+    select(selectedEntryId)
+    setDetailOpen(true)
+  }, [selectedEntryId, select, setDetailOpen])
+}
+
 // Props take no destructuring defaults: React Compiler 1.0 skips components that have them.
 export const CatalogBrowser = memo(function CatalogBrowser({
   kind,
@@ -1376,6 +1429,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
   installedOnly,
   pageFrame,
   onlySources,
+  ownList,
   selectedEntryId,
   detailSuppressed,
   sources,
@@ -1444,24 +1498,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
   // explicit pick (Name, Newest, …) sticks until the user changes it.
   const sort = browserCatalogSort(sortChoice, kind, deferredQuery, Boolean(onlySources))
 
-  // Clearing the query only widens results, and a deep link clears it while selecting its target.
-  useEffect(() => {
-    setLimit(PAGE_SIZE)
-
-    if (deferredQuery) {
-      setSelectedId(null)
-    }
-  }, [deferredQuery])
-
-  // A deep link asks to open one entry; selection stays local afterwards.
-  useEffect(() => {
-    if (!selectedEntryId) {
-      return
-    }
-
-    setSelectedId(selectedEntryId)
-    setDetailOpen(true)
-  }, [selectedEntryId])
+  useSelectionFollows(selectedEntryId, deferredQuery, setSelectedId, setDetailOpen, setLimit)
 
   const root = useRef<HTMLDivElement>(null)
   // The redesign scrolls the page (its catalog box gives up the wheel); Classic scrolls the tab.
@@ -1659,6 +1696,7 @@ export const CatalogBrowser = memo(function CatalogBrowser({
         onQueryChange={handleQueryChange}
         onRetry={() => void refetch()}
         onSelect={setSelectedId}
+        ownList={ownList}
         pageFrame={pageFrame}
         pending={isPending}
         query={query}

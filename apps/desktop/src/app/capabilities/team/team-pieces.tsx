@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 
 import { AvatarChip } from '@/components/ui/avatar-chip'
 import { Badge } from '@/components/ui/badge'
@@ -8,7 +8,7 @@ import { useI18n } from '@/i18n'
 import type { TeamSkillsTranslations } from '@/i18n/types_team_skills'
 import { Check } from '@/lib/icons'
 
-import { TEAM_CATEGORY_ICON, type TeamCategory } from './team-categories'
+import { TEAM_CATEGORY_ICON, type TeamCategory, teamCategoryLabel } from './team-categories'
 import { useTeamSkillsView } from './team-context'
 import type { TeamMeasure, TeamSkill } from './team-skill'
 
@@ -53,6 +53,22 @@ export function TeamIconBadge({ category }: { category: TeamCategory | null }) {
     <span aria-hidden className="team-icon-badge">
       <PixelIcon name={category?.icon ?? TEAM_CATEGORY_ICON} />
     </span>
+  )
+}
+
+/** A card's first row: its category's badge and name, then the card's marks (the team's
+ *  Recommended, a shelf rank, a lock) at the far end. A skill with no category keeps the badge. */
+export function TeamCardCategory({ category, children }: { category: TeamCategory | null; children?: ReactNode }) {
+  const { t } = useI18n()
+
+  return (
+    <header className="team-card-category">
+      <TeamIconBadge category={category} />
+      {category && (
+        <span className="team-card-category-label">{teamCategoryLabel(category, t.catalog.team.categories.areas)}</span>
+      )}
+      <span className="team-card-marks">{children}</span>
+    </header>
   )
 }
 

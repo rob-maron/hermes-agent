@@ -1,4 +1,5 @@
 import type { TeamSkillsTranslations } from './types_team_skills'
+import type { YourSkillsTranslations } from './types_your_skills'
 
 export interface CatalogTranslations {
   add: string
@@ -131,6 +132,8 @@ export interface CatalogTranslations {
   }
   /** Hermes Market's overview, the Team Skills directory and the skill sheet (redesign). */
   team: TeamSkillsTranslations
+  /** Hermes Market's "Your skills" directory (redesign). */
+  yours: YourSkillsTranslations
   toolsets: {
     mostUsed: string
     mostUsedBlurb: string
