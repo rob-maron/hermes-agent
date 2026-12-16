@@ -142,6 +142,20 @@ REPLAYED_REASONING_TOKENS = "reasoning_tokens"
 # outgoing copy, so the request estimate would lose it. ``assemble_api_request`` pops this key from the
 # request once it is measured; it never reaches a provider.
 REQUEST_REASONING_TOKENS = "_replayed_reasoning_tokens"
+# Stored alongside the count, projected as a private message key only on request copies.
+CHAT_REASONING_ISSUER = "_chat_reasoning_issuer"
+
+
+def stamp_chat_issuer(message: MutableMapping[str, Any], issuer: str) -> None:
+    _set_display_metadata_key(message, CHAT_REASONING_ISSUER, issuer)
+
+
+def chat_issuer(message: Mapping[str, Any]) -> str | None:
+    """Endpoint/model fingerprint on a stored assistant turn or its request copy."""
+    metadata = message.get("display_metadata")
+    if isinstance(metadata, Mapping) and CHAT_REASONING_ISSUER in metadata:
+        return metadata[CHAT_REASONING_ISSUER]
+    return message.get(CHAT_REASONING_ISSUER)
 
 
 def stamp_reasoning_tokens(message: MutableMapping[str, Any], tokens: Any) -> None:
@@ -176,7 +190,7 @@ def drop_request_reasoning_tokens(messages: Any) -> None:
 # Replay carriers the preflight estimate prices at 0, exactly as the compaction tail walk does (opaque signatures,
 # duplicate reasoning copies, ordered sidecars); a mismatch between the two estimates loops compaction.
 _UNPRICED_CORE_FIELDS = frozenset({"_anthropic_content_blocks", "reasoning_details", "extra_content",
-                                   "bedrock_content_blocks", DATA_USE, REQUEST_REASONING_TOKENS})
+                                   "bedrock_content_blocks", DATA_USE, REQUEST_REASONING_TOKENS, CHAT_REASONING_ISSUER})
 
 
 def unpriced_replay_fields() -> frozenset[str]:

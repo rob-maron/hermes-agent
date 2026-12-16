@@ -14,14 +14,82 @@ Compaction checkpoints stay at 0: they are cumulative state, priced only by real
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
 
-from agent.message_metadata import stamped_reasoning_tokens
+from agent.message_metadata import CHAT_REASONING_ISSUER, chat_issuer, stamp_chat_issuer, stamped_reasoning_tokens
+from hermes_cli.route_identity import normalize_route_base_url
 
 # Turns persisted before the stamp existed: ciphertext characters per billed reasoning token, measured
 # live per issuer (OpenAI/Codex ~13.5, xAI grok-4.7 ~1.6). An estimate, used only when no stamp exists.
 _LEGACY_CHARS_PER_TOKEN = {"xai_responses": 1.6}
 _DEFAULT_LEGACY_CHARS_PER_TOKEN = 13.5
+
+
+def encrypted_detail(detail: Any) -> bool:
+    return isinstance(detail, dict) and detail.get("type") == "reasoning.encrypted"
+
+
+def chat_issuer_key(base_url: Any, model: Any) -> str:
+    """Identify a Chat issuer by resolved endpoint and exact request model, independent of
+    local provider aliases. Never persist a raw URL (it may contain credentials)."""
+    endpoint = normalize_route_base_url(str(base_url or "").strip())
+    model = str(model or "").strip()
+    if not endpoint or not model:
+        return ""
+    return hashlib.sha256(json.dumps([endpoint, model]).encode()).hexdigest()
+
+
+def record_chat_issuer(route: Any, msg: dict) -> None:
+    """One Chat response has one issuer, including turns with several tool calls."""
+    if getattr(route, "api_mode", None) != "chat_completions":
+        return
+    if any(map(encrypted_detail, msg.get("reasoning_details") or ())):
+        stamp_chat_issuer(msg, chat_issuer_key(getattr(route, "base_url", ""), getattr(route, "model", "")))
+
+
+def carry_chat_issuer(route: Any, source: dict, request: dict) -> None:
+    """Keep the issuer through Chat retries after display metadata leaves the request."""
+    if request.get("reasoning_details") and getattr(route, "api_mode", None) == "chat_completions":
+        if issuer := chat_issuer(source):
+            request[CHAT_REASONING_ISSUER] = issuer
+
+
+def chat_budget_issuer(route: Any) -> str:
+    """The Chat route's replay key, or empty when the route drops reasoning details."""
+    if getattr(route, "api_mode", None) != "chat_completions":
+        return ""
+    from agent.message_sanitization import RD, route_reasoning_carriers
+
+    url = getattr(route, "base_url", "")
+    model = getattr(route, "model", "")
+    if not url or not model:
+        return ""
+    # Agents know which fields the route has rejected. The compressor has only static route facts.
+    replay_route = getattr(route, "_reasoning_replay_route", None)
+    carriers = (replay_route().carriers if callable(replay_route)
+                else route_reasoning_carriers(getattr(route, "provider", ""), url))
+    return chat_issuer_key(url, model) if carriers and RD in carriers else ""
+
+
+def chat_replay_tokens(msg: Any, issuer: str) -> int:
+    """Price a matching assistant turn once, even when it has multiple encrypted items."""
+    if not issuer or not isinstance(msg, dict) or msg.get("role") != "assistant":
+        return 0
+    details = msg.get("reasoning_details")
+    if not isinstance(details, list) or chat_issuer(msg) != issuer or codex_reasoning_replay_tokens(msg):
+        return 0
+    for detail in details:
+        if encrypted_detail(detail) and (detail.get("data") or detail.get("encrypted_content") or detail.get("signature")):
+            return stamped_reasoning_tokens(msg)
+    return 0
+
+
+def chat_replay_budget(route: Any, messages: list) -> int:
+    """Add only eligible Chat replay to estimates. Usage anchors already include it."""
+    issuer = chat_budget_issuer(route)
+    return sum(chat_replay_tokens(msg, issuer) for msg in messages) if issuer else 0
 
 
 def strip_opaque_replay_items(items: Any) -> Any:

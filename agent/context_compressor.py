@@ -54,7 +54,7 @@ from agent.prompt_builder import STEER_DISPLAY_KIND
 from agent.model_metadata import (
     CHARS_PER_TOKEN, MINIMUM_CONTEXT_LENGTH, get_model_context_length, estimate_messages_tokens_rough, estimate_tokens_rough,
 )
-from agent.replayed_reasoning import codex_reasoning_replay_tokens, strip_opaque_replay_items
+from agent import replayed_reasoning
 from agent.context_default_record import last_defaulted_context_length
 from agent.redact import redact_derived_text, redact_sensitive_text
 from session_rules import turns as _turns
@@ -1175,7 +1175,7 @@ def _reasoning_details_text_chars(value: Any) -> int:
     )
 
 
-def _estimate_msg_budget_tokens(msg: dict, charge_stale_thinking: bool = True) -> int:
+def _estimate_msg_budget_tokens(msg: dict, charge_stale_thinking: bool = True, chat_issuer: str = "") -> int:
     """Token estimate for one message in the tail-protection budget walks.
     Counts content, the full ``tool_call`` envelope (arguments-only undercounted parallel-call turns by 2-15x),
     and always-replayed provider fields. Always-replayed fields are charged because the preflight estimator sees
@@ -1188,8 +1188,10 @@ def _estimate_msg_budget_tokens(msg: dict, charge_stale_thinking: bool = True) -
     tokens = text_tokens + 10  # +10 for role/key overhead
     tokens += sum(estimate_tokens_rough(str(tc)) for tc in msg.get("tool_calls") or [] if isinstance(tc, dict))
     for key in _ALWAYS_REPLAYED_BUDGET_KEYS:  # ciphertext priced by provider count, never bytes (#125920)
-        tokens += _serialized_length_for_budget(strip_opaque_replay_items(msg.get(key))) // _CHARS_PER_TOKEN
-    tokens += codex_reasoning_replay_tokens(msg)
+        tokens += _serialized_length_for_budget(replayed_reasoning.strip_opaque_replay_items(msg.get(key))) // _CHARS_PER_TOKEN
+    tokens += replayed_reasoning.codex_reasoning_replay_tokens(msg)
+    if chat_issuer:
+        tokens += replayed_reasoning.chat_replay_tokens(msg, chat_issuer)
     if not charge_stale_thinking:
         return tokens
     # Wire ships at most ONE generic thinking key (reasoning_content wins);
@@ -1200,11 +1202,8 @@ def _estimate_msg_budget_tokens(msg: dict, charge_stale_thinking: bool = True) -
         if key == "reasoning" and _skip_reasoning_dup:
             continue
         tokens += _serialized_length_for_budget(msg.get(key)) // _CHARS_PER_TOKEN
-    # Charge only thinking TEXT, never the signed/base64 envelope; skip when the
-    # same text already rides in reasoning/reasoning_content.
-    # When the same thinking text already rides in ``reasoning``/``reasoning_content`` (measured
-    # byte-identical on Anthropic-wire sessions), skip it here entirely so the prose is not charged twice on
-    # top of the envelope exclusion. See #73298.
+    # Count only readable text that isn't already in the generic thinking keys (#73298).
+    # Encrypted replay is priced above from usage, never from the envelope length.
     if not (msg.get("reasoning") or msg.get("reasoning_content")):
         tokens += _reasoning_details_text_chars(msg.get("reasoning_details")) // _CHARS_PER_TOKEN
     return tokens
@@ -2977,7 +2976,8 @@ class ContextCompressor(
         if native_budget:
             costs = native_budget(messages)
             return lambda i: costs[i]
-        return lambda i: _estimate_msg_budget_tokens(messages[i], charge_all_thinking or i == newest_asst_idx)
+        issuer = replayed_reasoning.chat_budget_issuer(self)
+        return lambda i: _estimate_msg_budget_tokens(messages[i], charge_all_thinking or i == newest_asst_idx, issuer)
 
     def _prune_boundary(
         self, result: list[dict[str, Any]], protect_tail_count: int, protect_tail_tokens: int | None,
