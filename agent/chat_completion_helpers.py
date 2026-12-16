@@ -45,10 +45,7 @@ from agent.model_metadata import is_local_endpoint
 from agent.audio_eviction_policy import prepare_audio_for_route
 from agent.process_transport import waits_like_local
 from session_rules.turns import flatten_message_text
-from agent.message_metadata import (
-    CHAT_REASONING_ISSUER, PERSISTENCE_ONLY_MESSAGE_FIELDS, append_message, data_use_requirement, stamp_message_timestamp,
-)
-from agent.replayed_reasoning import carry_chat_issuer
+from agent.message_metadata import PERSISTENCE_ONLY_MESSAGE_FIELDS, append_message, data_use_requirement, stamp_message_timestamp
 from agent.message_sanitization import (
     _sanitize_messages_surrogates, _sanitize_surrogates, _repair_tool_call_arguments,
     normalize_finish_reason as _normalize_finish_reason, sanitize_outbound_kwargs, strip_images_for_rejecting_model,
@@ -1443,8 +1440,7 @@ def _build_chat_completions_kwargs(agent, api_messages, tools_for_api, reasoning
     # Strip image parts for non-vision models on BOTH paths (registered
     # providers with profiles used to bypass it).
     compat = resolve_request_compat(**request_compat_inputs(agent, profile=_profile))
-    _common = dict(request_compat=compat, model=agent.model, require_chat_issuer=True,
-        messages=agent._prepare_messages_for_non_vision_model(api_messages),
+    _common = dict(request_compat=compat, model=agent.model, messages=agent._prepare_messages_for_non_vision_model(api_messages),
         tools=tools_for_api, base_url=agent.base_url, timeout=agent._resolved_api_call_timeout(),
         max_tokens=agent.max_tokens, ephemeral_max_output_tokens=_ephemeral_out,
         max_tokens_param_fn=agent._max_tokens_param, reasoning_config=reasoning_config,
@@ -2053,7 +2049,6 @@ def _iteration_summary_api_messages(agent, messages: list) -> list:
     for msg in messages:
         api_msg = msg.copy()
         agent._copy_reasoning_content_for_api(msg, api_msg)
-        carry_chat_issuer(agent, msg, api_msg)
         for key in _SUMMARY_FOREIGN_MESSAGE_KEYS:
             api_msg.pop(key, None)
         # Mirror of the transport's role-qualified strip: ``name`` is
@@ -2061,7 +2056,15 @@ def _iteration_summary_api_messages(agent, messages: list) -> list:
         # "contains item with unknown key name"); it stays on user/assistant.
         if api_msg.get("role") == "tool":
             api_msg.pop("name", None)
-        # Mirror the main request's sidecar substitution so prefix caching stays intact.
+        # api_content holds the exact bytes the main loop sent; substituting (not popping)
+        # keeps the summary's prefix identical instead of re-prefilling the largest context.
+        # Strict OpenAI-compatible gateways (Fireworks-backed OpenCode Go, Mistral, Moonshot/Kimi) reject
+        # any message key outside the Chat Completions schema. The main loop drops these via
+        # ChatCompletionsTransport.convert_messages(), but the summary path hand-builds messages and calls
+        # chat.completions.create() directly, bypassing the transport — so mirror that sanitization here:
+        # tool_name (SQLite FTS bookkeeping), the codex_* reasoning carriers, timestamp (preserved on
+        # gateway user replay entries for the stale-confirmation expiry check — #47868 rejection class), and
+        # every Hermes-internal underscore-prefixed scaffolding key.
         substitute_api_content(api_msg)
         if needs_sanitize:
             agent._sanitize_tool_calls_for_strict_api(api_msg, model=sanitize_model)
@@ -2088,10 +2091,9 @@ def _iteration_summary_api_messages(agent, messages: list) -> list:
     strip_images_for_rejecting_model(agent, api_messages)
     # Thinking-only assistant turns 400 on Anthropic-family providers; _thinking_prefill must survive until here.
     api_messages = agent._drop_thinking_only_and_merge_users(api_messages)
-    # Chat still needs the issuer for the final transport check. Other scaffolding stops here.
-    for api_msg in api_messages:
+    for api_msg in api_messages:  # underscore scaffolding: the transport's sweeper is bypassed here
         if isinstance(api_msg, dict):
-            for internal_key in [k for k in api_msg if isinstance(k, str) and k.startswith("_") and k != CHAT_REASONING_ISSUER]:
+            for internal_key in [k for k in api_msg if isinstance(k, str) and k.startswith("_")]:
                 del api_msg[internal_key]
     # Same closing normalization as assemble_api_request so the summary's prefix stays
     # bit-identical to the main loop's (a diverging early row defeats prefix caching).

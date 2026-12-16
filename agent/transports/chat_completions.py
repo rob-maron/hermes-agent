@@ -14,11 +14,10 @@ from agent.reasoning_effort import (
     KIMI_K3_EFFORTS, KIMI_K3_OVERRIDES, clamp_chat_reasoning, clamp_effort,
     kimi_supported_efforts, requested_effort, tokenhub_effort,
 )
-from agent.message_metadata import DATA_USE, MESSAGE_UID, chat_issuer, data_use_requirement
+from agent.message_metadata import DATA_USE, MESSAGE_UID, data_use_requirement
 from agent.message_sanitization import normalize_finish_reason as _normalize_finish_reason
 from session_rules.turns import coalesce_tool_call_id
 from agent.moonshot_schema import is_moonshot_model, sanitize_moonshot_tools
-from agent.replayed_reasoning import chat_issuer_key, encrypted_detail
 from agent.request_compat import resolve_request_compat
 from agent.transports.base import ProviderTransport
 from agent.transports.types import NormalizedResponse, ToolCall, Usage
@@ -42,7 +41,7 @@ _STRIP_MSG_KEYS = (
     # ``platform_message_id`` is persisted as-is and comes back from replay as ``message_id``
     # (JSONL transcript compat); both are delivery bookkeeping, never model input.
     "platform_message_id", "message_id", "api_content", "anthropic_content_blocks", "bedrock_content_blocks",
-    MESSAGE_UID, DATA_USE, "display_metadata",
+    MESSAGE_UID, DATA_USE,
 )
 RESPONSES_TOOL_CALL_FIELDS = frozenset({"call_id", "response_item_id", "_codex_output_index"})
 
@@ -377,17 +376,32 @@ def _mistral_tool_id(key: str) -> str:
     return "".join(chars)
 
 
-def _keep_reasoning_detail(detail: Any, native_type: str | None, replay_encrypted: bool) -> bool:
-    if encrypted_detail(detail):
-        return replay_encrypted
-    kind = detail.get("type") if isinstance(detail, dict) else None
-    return not (isinstance(kind, str) and kind.endswith(".native_assistant") and kind != native_type)
+def _keep_reasoning_detail(detail: Any, native_type: str | None, base_url: str) -> bool:
+    if not isinstance(detail, dict):
+        return True
+    kind = detail.get("type")
+    if isinstance(kind, str) and kind.endswith(".native_assistant"):
+        return kind == native_type
+    # Portal marks its private replay formats on each item. A turn may also
+    # contain standard details that other Chat providers should still receive.
+    fmt = detail.get("format")
+    if kind != "reasoning.encrypted" or not isinstance(fmt, str) or not fmt.startswith("nous-"):
+        return True
+
+    # Recheck the actual destination on retries, even when the provider label is stale.
+    from hermes_cli.auth_constants import DEFAULT_NOUS_INFERENCE_URL
+    from hermes_cli.route_identity import normalize_route_base_url
+    target = normalize_route_base_url(base_url)
+    if target in (DEFAULT_NOUS_INFERENCE_URL, "https://stg-inference-api.nousresearch.com/v1"):
+        return True
+    from hermes_cli.auth_nous import _nous_inference_env_override
+    override = _nous_inference_env_override()
+    return bool(override and target == normalize_route_base_url(override))
 
 
 def _sanitize_message(
     msg: Any, strip_extra_content: bool, strip_reasoning: frozenset = frozenset(),
-    native_reasoning_details_type: str | None = None, *, mistral_tool_ids: bool = False,
-    issuer: str = "", require_issuer: bool = False,
+    native_reasoning_details_type: str | None = None, *, mistral_tool_ids: bool = False, base_url: str = "",
 ) -> dict | None:
     """Sanitized copy of ``msg``, or None when nothing needs stripping.
 
@@ -412,11 +426,7 @@ def _sanitize_message(
     kept_details = None
     if "reasoning_details" not in strip_keys and isinstance(msg.get("reasoning_details"), list):
         details = msg["reasoning_details"]
-        # A raw SDK payload may explicitly supply details. Replaying Hermes history
-        # requires a proven issuer, even on a gateway accepting this field.
-        owner = chat_issuer(msg)
-        replay_encrypted = (owner is None and not require_issuer) or bool(issuer and issuer == owner)
-        kept = [d for d in details if _keep_reasoning_detail(d, native_reasoning_details_type, replay_encrypted)]
+        kept = [d for d in details if _keep_reasoning_detail(d, native_reasoning_details_type, base_url)]
         if len(kept) != len(details):
             strip_keys.append("reasoning_details")
             kept_details = kept
@@ -487,11 +497,8 @@ class ChatCompletionsTransport(ProviderTransport):
             carriers = carriers | {"reasoning_details"}
         strip_reasoning = frozenset({"reasoning_content", "reasoning", "reasoning_details"}) - carriers
         mistral_ids = _route_requires_mistral_tool_ids(provider, kwargs.get("model"), kwargs.get("base_url"))
-        # Recheck on every attempt, including fallback and auxiliary sends of the same history.
-        issuer = chat_issuer_key(kwargs.get("base_url"), kwargs.get("model"))
-        require_issuer = kwargs.get("require_chat_issuer", False)
         sanitized_pairs = [(m, _sanitize_message(m, strip_extra_content, strip_reasoning, native_type,
-                                                 mistral_tool_ids=mistral_ids, issuer=issuer, require_issuer=require_issuer))
+                                                 mistral_tool_ids=mistral_ids, base_url=kwargs.get("base_url")))
                            for m in messages]
         if all(s is None for _, s in sanitized_pairs):
             return messages
@@ -518,7 +525,7 @@ class ChatCompletionsTransport(ProviderTransport):
         params["data_use"] = data_use_requirement(messages)
         sanitized = self.convert_messages(
             messages, model=model, base_url=params.get("base_url"), provider_profile=_profile,
-            provider=params.get("provider_name"), require_chat_issuer=params.get("require_chat_issuer", False),
+            provider=params.get("provider_name"),
         )
         if _profile:
             return self._build_kwargs_from_profile(_profile, model, sanitized, tools, params, compat)

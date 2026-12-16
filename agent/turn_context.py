@@ -39,7 +39,6 @@ from agent.model_metadata import (
     estimate_request_tokens_rough,
 )
 from agent.image_token_cost import bind_image_token_cost
-from agent.replayed_reasoning import carry_chat_issuer, chat_replay_budget
 from tools.connectors.data_use import record_data_use
 from agent.usage_anchor import anchored_context_tokens, restore_usage_anchor
 from agent.turn_author import parse_turn_author
@@ -100,7 +99,7 @@ def _preflight_request_tokens(
     return estimate_request_tokens_rough(
         estimate_messages, system_prompt=system_prompt or "", tools=tools,
         charge_stale_thinking=charge_stale_thinking,
-    ) + chat_replay_budget(agent, estimate_messages)
+    )
 
 
 def _agent_stale_thinking_on_wire(agent: Any) -> bool:
@@ -1637,7 +1636,6 @@ def build_api_messages(
         # Replay stored reasoning on every carrier the active route reads (and strip the
         # rest): message_sanitization.reasoning_replay_route owns the decision.
         agent._copy_reasoning_content_for_api(msg, api_msg)
-        carry_chat_issuer(agent, msg, api_msg)
         # finish_reason is rejected by strict APIs (e.g. Mistral).
         api_msg.pop("finish_reason", None)
         # Fill empty non-final user/assistant wire copies so the pre-call sanitizer

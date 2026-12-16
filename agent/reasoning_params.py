@@ -9,7 +9,6 @@ import time
 
 from agent.lazy_forward import forward as _forward, forward_static as _forward_static
 from agent.message_sanitization import matches_reasoning_echo_family
-from agent.replayed_reasoning import record_chat_issuer
 from utils import base_url_host_matches
 
 # Static OpenRouter fallback when the live /v1/models capability cache is cold.
@@ -171,7 +170,6 @@ class ReasoningParamsMixin:
         from agent.stream_delivery import withhold_held_row
 
         msg = build_assistant_message(self, assistant_message, finish_reason)
-        record_chat_issuer(self, msg)
         stamp_reasoning_tokens(msg, getattr(self, "_last_response_reasoning_tokens", 0))
         return withhold_held_row(self, msg)
 
