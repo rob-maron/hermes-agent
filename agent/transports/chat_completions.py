@@ -376,9 +376,33 @@ def _mistral_tool_id(key: str) -> str:
     return "".join(chars)
 
 
+def _keep_reasoning_detail(detail: Any, native_type: str | None, base_url: str | None) -> bool:
+    if not isinstance(detail, dict):
+        return True
+    kind = detail.get("type")
+    if isinstance(kind, str) and kind.endswith(".native_assistant"):
+        return kind == native_type
+    # Portal marks its private replay formats on each item. A turn may also
+    # contain standard details that other Chat providers should still receive.
+    fmt = detail.get("format")
+    if kind != "reasoning.encrypted" or not isinstance(fmt, str) or not fmt.startswith("nous-"):
+        return True
+
+    # Recheck the actual destination on retries, even when the provider label is stale.
+    from hermes_cli.auth_constants import DEFAULT_NOUS_INFERENCE_URL
+    from hermes_cli.route_identity import normalize_route_base_url
+    target = normalize_route_base_url(base_url)
+    if target in (DEFAULT_NOUS_INFERENCE_URL, "https://stg-inference-api.nousresearch.com/v1"):
+        return True
+    from hermes_cli.auth_nous import _nous_inference_env_override
+    override = _nous_inference_env_override()
+    return bool(override and target == normalize_route_base_url(override))
+
+
 def _sanitize_message(
     msg: Any, strip_extra_content: bool, strip_reasoning: frozenset = frozenset(),
     native_reasoning_details_type: str | None = None, *, mistral_tool_ids: bool = False,
+    base_url: str | None = None,
 ) -> dict | None:
     """Sanitized copy of ``msg``, or None when nothing needs stripping.
 
@@ -403,9 +427,7 @@ def _sanitize_message(
     kept_details = None
     if "reasoning_details" not in strip_keys and isinstance(msg.get("reasoning_details"), list):
         details = msg["reasoning_details"]
-        kept = [d for d in details if not (
-            isinstance(d, dict) and isinstance(d.get("type"), str)
-            and d["type"].endswith(".native_assistant") and d["type"] != native_reasoning_details_type)]
+        kept = [d for d in details if _keep_reasoning_detail(d, native_reasoning_details_type, base_url)]
         if len(kept) != len(details):
             strip_keys.append("reasoning_details")
             kept_details = kept
@@ -477,6 +499,7 @@ class ChatCompletionsTransport(ProviderTransport):
         strip_reasoning = frozenset({"reasoning_content", "reasoning", "reasoning_details"}) - carriers
         mistral_ids = _route_requires_mistral_tool_ids(provider, kwargs.get("model"), kwargs.get("base_url"))
         sanitized_pairs = [(m, _sanitize_message(m, strip_extra_content, strip_reasoning, native_type,
+                                                 base_url=kwargs.get("base_url"),
                                                  mistral_tool_ids=mistral_ids))
                            for m in messages]
         if all(s is None for _, s in sanitized_pairs):

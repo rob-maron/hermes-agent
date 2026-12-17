@@ -81,3 +81,33 @@ def test_profile_native_carrier_still_replayed_on_portal_route():
     wire = transport.build_kwargs("test", history, provider_profile=owner, base_url=NOUS_PORTAL)["messages"]
     assert wire[0]["reasoning_details"] == [carrier, standard]
     assert history == original
+
+
+def test_portal_encrypted_details_follow_the_chat_destination_only():
+    private = {"type": "reasoning.encrypted", "format": "nous-example-v1", "data": "opaque"}
+    public = [{"type": "reasoning.encrypted", "data": "untagged"},
+              {"type": "reasoning.encrypted", "format": "other-v1", "data": "other"},
+              {"type": "reasoning.text", "format": "nous-example-v1", "signature": "keep", "text": "summary"}]
+    call = {"id": "q", "type": "function", "function": {"name": "quote", "arguments": "{}"}}
+    history = [{"role": "assistant", "content": None, "tool_calls": [call], "reasoning_details": [private, *public]},
+               {"role": "tool", "tool_call_id": "q", "content": "37"}]
+    original = deepcopy(history)
+    foreign = [{**history[0], "reasoning_details": public}, history[1]]
+    transport = ChatCompletionsTransport()
+    for url, expected in ((NOUS_PORTAL, original), ("https://other.example/v1", foreign), (NOUS_PORTAL + "/", original)):
+        # The label can still say Nous when a fallback sends the same request elsewhere.
+        wire = transport.build_kwargs("model", history, provider_name="nous", base_url=url)["messages"]
+        assert wire == expected
+    assert history == original
+
+
+def test_portal_only_detail_omitted_off_portal(monkeypatch):
+    transport = ChatCompletionsTransport()
+    row = {"role": "assistant", "content": "answer"}
+    history = [{**row, "reasoning_details": [{"type": "reasoning.encrypted", "format": "nous-example-v1", "data": "x"}]}]
+    monkeypatch.setenv("NOUS_INFERENCE_BASE_URL", "https://example.test/inference/v1")
+    for url in (NOUS_PORTAL, "https://stg-inference-api.nousresearch.com/v1", "https://example.test/inference/v1/"):
+        assert transport.convert_messages(history, provider="nous", base_url=url) == history
+    for url in ("https://other.example/v1", "", "https://inference-api.nousresearch.com.example/v1",
+                "https://inference-api.nousresearch.com:8443/v1", "https://example.test/other", "http://inference-api.nousresearch.com/v1"):
+        assert transport.convert_messages(history, provider="nous", base_url=url) == [row]
