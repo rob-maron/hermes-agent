@@ -1,4 +1,5 @@
 import type { TranslationOverrides } from './define-locale'
+import { ruMarket } from './ru_market'
 
 const resultWord = (count: number) => {
   const n = Math.abs(count) % 10
@@ -8,6 +9,7 @@ const resultWord = (count: number) => {
 }
 
 export const ruCatalog = {
+  market: ruMarket,
   add: 'Добавить',
   added: 'Добавлено',
   discover: 'Открывайте новое',

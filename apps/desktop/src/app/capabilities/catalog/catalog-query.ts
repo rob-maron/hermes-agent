@@ -173,7 +173,9 @@ const groupMatches = (haystack: string, phrase: string, tokens: string[]) =>
   Boolean(haystack) &&
   (haystack.includes(phrase) || (tokens.length > 1 && tokens.every(token => haystack.includes(token))))
 
-function relevanceRank(entry: CatalogEntry, phrase: string, tokens: string[]): number {
+type Searchable = Pick<CatalogEntry, 'search' | 'searchNames' | 'searchMetadata'>
+
+function relevanceRank(entry: Searchable, phrase: string, tokens: string[]): number {
   const nameRank = Math.min(...entry.searchNames.map(name => fieldRank(name, phrase, tokens)))
 
   if (nameRank !== TIER_NONE) {
@@ -194,6 +196,31 @@ export function catalogRelevanceTier(entry: CatalogEntry, query: string): number
   const phrase = searchText(query)
 
   return phrase ? relevanceRank(entry, phrase, phrase.split(' ')) : TIER_EXACT
+}
+
+/** Match alternative phrases in one pass. Use the best catalog tier for each entry
+ *  and keep feed order for ties, retaining at most a shortlist per tier. */
+export function bestCatalogMatches<T extends Searchable>(entries: T[], terms: string[], limit: number): T[] {
+  const queries = terms.map(searchText).filter(Boolean).map(phrase => ({ phrase, tokens: phrase.split(' ') }))
+  const tiers: T[][] = Array.from({ length: TIER_NONE }, () => [])
+  for (const entry of entries) {
+    let best = TIER_NONE
+    for (const { phrase, tokens } of queries) {
+      if (groupMatches(entry.search, phrase, tokens)) {
+        best = Math.min(best, relevanceRank(entry, phrase, tokens))
+        if (best === TIER_EXACT) {
+          break
+        }
+      }
+    }
+    if (best !== TIER_NONE && tiers[best].length < limit) {
+      tiers[best].push(entry)
+    }
+    if (tiers[TIER_EXACT].length === limit) {
+      break
+    }
+  }
+  return tiers.flat().slice(0, limit)
 }
 
 /** Stable relevance order for a non-empty query. Within a tier the caller's sort order stays;
@@ -222,6 +249,20 @@ export function rankCatalogMatches(
   }
 
   return installedExact.concat(...tiers)
+}
+
+/** Rank names before metadata and prose, preserving the selected sort inside each tier. */
+export function queryCatalog(
+  visible: CatalogEntry[],
+  facets: CatalogFacets,
+  query: string,
+  isInstalled: (entry: CatalogEntry) => boolean,
+  kind: CatalogKind,
+  sort: CatalogSort
+) {
+  const ordered = sortCatalog(filterCatalog(visible, facets, query, isInstalled, kind), sort, kind)
+
+  return query ? rankCatalogMatches(ordered, query, isInstalled) : ordered
 }
 
 /** First `limit` entries sharing a category or tag with `entry`; stops early on large feeds. */

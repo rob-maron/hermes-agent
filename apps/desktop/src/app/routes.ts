@@ -107,6 +107,9 @@ const RESERVED_PATHS: ReadonlySet<string> = new Set(APP_ROUTES.map(route => rout
 
 export const ROUTES_AREA = 'routes'
 
+/** A titled render contribution in the routed Skills directory. Its registered id is its URL view. */
+export const MARKET_SKILLS_TABS_AREA = 'market.skills.tabs'
+
 /** Payload of a `routes` contribution's `data`. */
 export interface RouteContribution {
   /** Absolute path, e.g. `/kanban`. One segment; no params. */

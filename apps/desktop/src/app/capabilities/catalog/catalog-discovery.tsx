@@ -104,7 +104,7 @@ const discoveryShelves = memoArgs(
   }
 )
 
-export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, card, onCategory, actions, narrowed, byCategory }: {
+export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, card, onCategory, actions, narrowed, byCategory, uniform }: {
   entries: CatalogEntry[]
   kind: CatalogKind
   card: (entry: CatalogEntry, index: number, variant: CatalogCardVariant, placement?: React.CSSProperties) => ReactNode
@@ -114,6 +114,7 @@ export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, 
   narrowed?: boolean
   /** Several categories picked: one shelf per category, tiers and small-shelf folding off. */
   byCategory?: boolean
+  uniform?: boolean
 }) {
   const { t } = useI18n()
   const [categoryLimit, setCategoryLimit] = useState(CATEGORY_PAGE)
@@ -153,16 +154,25 @@ export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, 
 
     return () => observer.disconnect()
   }, [hasMoreShelves, categoryLimit])
-  const renderPacked = (packed: ReturnType<typeof packBento>) => (
+
+  const shelfCards = (items: CatalogEntry[], rows = 3, flip = false) => {
+    // Each Market tile takes a single cell. Keep the feed order even when entries have artwork.
+    if (uniform) {
+      return items.slice(0, BENTO_COLUMNS * rows).map((entry, index) => card(entry, index, 'market'))
+    }
+
+    return packBento(items, BENTO_COLUMNS, rows, flip).map(tile =>
+      card(tile.entry, tile.row, tile.variant, {
+        '--bento-x': tile.column + 1,
+        '--bento-y': tile.row + 1,
+        '--bento-w': tile.w,
+        '--bento-h': tile.h
+      } as React.CSSProperties)
+    )
+  }
+  const renderPacked = (cards: ReactNode[]) => (
     <div className="catalog-bento" data-catalog-hover-group>
-      {packed.map(tile =>
-        card(tile.entry, tile.row, tile.variant, {
-          '--bento-x': tile.column + 1,
-          '--bento-y': tile.row + 1,
-          '--bento-w': tile.w,
-          '--bento-h': tile.h
-        } as React.CSSProperties)
-      )}
+      {cards}
     </div>
   )
 
@@ -178,7 +188,7 @@ export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, 
       )}
       {tiered.map(({ tier, title: tierTitle, blurb, items }, index) => {
         const rows = tierRows[tier] ?? TIER_ROWS_PAGE
-        const packed = packBento(items, BENTO_COLUMNS, rows, index % 2 === 1)
+        const packed = shelfCards(items, rows, index % 2 === 1)
 
         return (
           <section data-catalog-section={tier} data-catalog-tier={tier} key={tier}>
@@ -201,7 +211,7 @@ export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, 
         )
       })}
       {shelves.slice(0, categoryLimit).map(([category, label, items], index) => {
-        const packed = packBento(items, BENTO_COLUMNS, undefined, index % 2 === 1)
+        const packed = shelfCards(items, undefined, index % 2 === 1)
 
         return (
           <section data-catalog-section={category} key={category}>
@@ -244,7 +254,7 @@ export const CatalogDiscovery = memo(function CatalogDiscovery({ entries, kind, 
             </div>
           </header>
           {(() => {
-            const packedLoose = packBento(loose, BENTO_COLUMNS, looseRows)
+            const packedLoose = shelfCards(loose, looseRows)
 
             return (
               <>

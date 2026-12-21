@@ -1541,6 +1541,7 @@ export {
 } from '@/app/overlays/panel'
 export { OVERVIEW_STATUS_LABELS, type OverviewStatus } from '@/app/redesign/overview-status'
 export {
+  MARKET_SKILLS_TABS_AREA,
   type ProfileGroupHeaderContribution,
   type ProfileGroupRoute,
   type RouteContribution,

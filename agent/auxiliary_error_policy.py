@@ -52,10 +52,17 @@ def classify_attempt(error: Exception, provider: Optional[str], client: Any = No
     if is_cancellation(error):  # a cancelled task: no retry, no other provider
         return ClassifiedError(_R.unknown, provider=slug, retryable=False, message=str(error),
                                error_context={"interrupted": True})
-    return classify_api_error(
+    verdict = classify_api_error(
         error, provider="" if slug == "auto" else slug, model=model if isinstance(model, str) else "",
         base_url=str(url) if isinstance(url, (str, httpx.URL)) and str(url) else str(base_url or ""),
         api_key=key if isinstance(key, str) else None)
+    if policy := verdict.error_context.get("organization_policy"):
+        # A different credential or provider may not enforce the same policy.
+        reason = _R.provider_policy_blocked if policy == "blocked" else _R.unknown
+        return ClassifiedError(reason, status_code=verdict.status_code,
+                               provider=verdict.provider, model=verdict.model, message=verdict.message,
+                               retryable=False, error_context={"organization_policy": policy})
+    return verdict
 
 
 def same_provider_retry(verdict: ClassifiedError) -> bool:
@@ -73,7 +80,7 @@ def same_key_retry(verdict: ClassifiedError) -> bool:
 def resend_cannot_help(verdict: ClassifiedError) -> bool:
     """A policy/configuration refusal or cancellation that stripped fields and stream flags cannot repair."""
     return (verdict.reason in POLICY_REFUSAL_REASONS or verdict.reason is _R.reasoning_configuration
-            or bool(verdict.error_context.get("interrupted")))
+            or bool(verdict.error_context.get("organization_policy") or verdict.error_context.get("interrupted")))
 
 
 def benches_provider(verdict: ClassifiedError) -> bool:

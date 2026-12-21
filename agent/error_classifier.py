@@ -1257,6 +1257,12 @@ def _shape_context(c: _Ctx, verdict: Verdict, *, hooked: bool) -> dict[str, Any]
     loop: built-in verdicts leave that hint unset on paths the pool still rotates, so only a hook can veto."""
     extra: dict[str, Any] = {}
     reason = verdict["reason"]
+    # Keep provider-specific codes here. An ambiguous 404 still rules out auxiliary failover.
+    if c.code in {"provider_blocked_by_org_policy", "model_blocked_by_org_policy",
+                  "model_incompatible_with_zero_retention"}:
+        extra["organization_policy"] = "blocked"
+    elif c.code == "provider_policy_may_restrict":
+        extra["organization_policy"] = "possible"
     if isinstance(c.error, TimeoutError) or "Timeout" in c.error_type or "timed out" in c.msg:
         extra["transport"] = "timeout"
     elif (reason is _R.timeout and not c.status_code

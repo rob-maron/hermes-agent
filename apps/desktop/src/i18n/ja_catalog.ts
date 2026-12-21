@@ -1,6 +1,8 @@
 import type { TranslationOverrides } from './define-locale'
+import { jaMarket } from './ja_market'
 
 export const jaCatalog = {
+  market: jaMarket,
   add: '追加',
   added: '追加済み',
   discover: '見つける',

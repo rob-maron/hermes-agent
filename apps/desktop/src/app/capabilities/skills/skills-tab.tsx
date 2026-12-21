@@ -19,6 +19,9 @@ import { CatalogAlert } from '../catalog/catalog-alert'
 import { CatalogSwitch } from '../catalog/catalog-switch'
 import { SkillCatalog } from '../catalog/skill-catalog'
 import { UpdateSkillsButton } from '../catalog/update-skills-button'
+import { marketAction } from '../market/market-metrics'
+import { yourSkills } from '../yours/your-skill'
+import { YoursDirectory } from '../yours/yours-directory'
 
 import { SkillDetail } from './skill-detail'
 import { skillsQueryKey, usageOf } from './skills-data'
@@ -35,6 +38,7 @@ interface SkillsTabProps {
   onRefresh: () => void
   agentControls?: boolean
   agentLayout?: boolean
+  installedOnly?: boolean
   drilldownActive?: boolean
   onDrilldownChange?: (active: boolean) => void
 }
@@ -55,6 +59,7 @@ function ScopedSkillsTab({
   installedError,
   agentControls = true,
   agentLayout = false,
+  installedOnly = false,
   drilldownActive,
   onDrilldownChange
 }: SkillsTabProps) {
@@ -62,6 +67,7 @@ function ScopedSkillsTab({
   // The redesign paints the catalog's frame at once; its add buttons wait for the installed list
   // (disabled), so a spinner above the feed would only push the page down when it goes.
   const redesign = usePortalShell()
+  const updateInHeader = redesign && !installedOnly
   const mounted = useRef(true)
   const mutationBusy = useRef(false)
   const editorRequest = useRef(0)
@@ -151,6 +157,22 @@ function ScopedSkillsTab({
   }
 
   const controlsDisabled = busy || installedPending || Boolean(installedError)
+
+  const toggle = (skill: SkillInfo) =>
+    agentControls && (
+      <CatalogSwitch
+        aria-label={skill.name}
+        checked={skill.enabled}
+        disabled={controlsDisabled}
+        onCheckedChange={enabled => {
+          if (installedOnly) {
+            marketAction('yours_toggle')
+          }
+          void applyEnabled([skill], enabled)
+        }}
+        size="xs"
+      />
+    )
 
   // Bulk always means the whole profile, never just a search/filter result.
   const bulkSwitch: ListStripMenuToggle = {
@@ -299,9 +321,9 @@ function ScopedSkillsTab({
     <>
       <SkillCatalog
         actions={
-          !redesign || agentControls ? (
+          !updateInHeader || agentControls ? (
             <>
-              {!redesign && <UpdateSkillsButton profile={profile} />}
+              {!updateInHeader && <UpdateSkillsButton profile={profile} />}
               {agentControls && (
                 <ListStripMenu
                   items={[
@@ -325,7 +347,8 @@ function ScopedSkillsTab({
         }
         agentLayout={agentLayout}
         drilldownActive={drilldownActive}
-        headerActions={redesign ? <UpdateSkillsButton profile={profile} /> : undefined}
+        headerActions={updateInHeader ? <UpdateSkillsButton profile={profile} /> : undefined}
+        installedOnly={installedOnly}
         installedPending={installedPending || Boolean(installedError)}
         notice={notice}
         onDetailEscape={() => {
@@ -340,6 +363,17 @@ function ScopedSkillsTab({
         onDetailExit={closeSkillEditor}
         onDrilldownChange={onDrilldownChange}
         onQueryChange={onQueryChange}
+        ownList={
+          installedOnly
+            ? (list, owned) => (
+                <YoursDirectory
+                  list={list}
+                  skills={yourSkills(owned)}
+                  toggle={skill => skill.info && toggle(skill.info)}
+                />
+              )
+            : undefined
+        }
         profile={profile}
         query={query}
         renderDetailPane={skill =>
@@ -378,15 +412,7 @@ function ScopedSkillsTab({
                   <Lock className="size-3.5" />
                 </span>
               )}
-              {agentControls && (
-                <CatalogSwitch
-                  aria-label={skill.name}
-                  checked={skill.enabled}
-                  disabled={controlsDisabled}
-                  onCheckedChange={enabled => void applyEnabled([skill], enabled)}
-                  size="xs"
-                />
-              )}
+              {toggle(skill)}
             </span>
           )
         }}

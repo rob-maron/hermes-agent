@@ -1,4 +1,4 @@
-import { type ReactNode, useId, useMemo, useState } from 'react'
+import { type ReactNode, type RefObject, useId, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -234,16 +234,7 @@ export function CatalogFilterBar(props: CatalogFilterBarProps) {
   const visible = rows.filter((row, index) => index < VISIBLE_CHIPS || isSelected(row))
   const overflow = rows.filter(row => !visible.includes(row))
 
-  const categoryCount = grouping
-    ? grouping.categories.filter(
-        category => categoryCheckState(category.values, props.facets.categories) !== 'unchecked'
-      ).length
-    : props.facets.categories.length
-  const activeCount =
-    categoryCount +
-    props.facets.sources.length +
-    props.facets.tags.length +
-    Number(props.facets.updatesOnly)
+  const activeCount = countSelectedFacets(props.facets, grouping) + Number(props.facets.updatesOnly)
 
   return (
     <div className="catalog-filter-bar" data-catalog-filters>
@@ -375,6 +366,15 @@ export function CatalogFilterBar(props: CatalogFilterBarProps) {
   )
 }
 
+function countSelectedFacets(facets: CatalogFacets, grouping: SkillCategoryGrouping | null) {
+  // Each merged skills category counts once, regardless of the number of raw keys behind it.
+  const categoryCount = grouping
+    ? grouping.categories.filter(category => categoryCheckState(category.values, facets.categories) !== 'unchecked')
+        .length
+    : facets.categories.length
+  return categoryCount + facets.sources.length + facets.tags.length
+}
+
 interface CatalogConstraint {
   key: string
   label: string
@@ -452,6 +452,7 @@ interface CatalogToolbarProps {
   onUpdates: () => void
   query?: string
   resultCount: number
+  searchRef?: RefObject<HTMLInputElement | null>
   searchHints?: string[]
   /** True when the user picked a sort of their own (the icon shows an active dot, and the chip
    *  carries the choice). */
@@ -486,6 +487,7 @@ export function CatalogToolbar({
   onUpdates,
   query,
   resultCount,
+  searchRef,
   searchHints,
   sortActive,
   sortLabel,
@@ -504,14 +506,8 @@ export function CatalogToolbar({
       ? (c.tierLabels[value as keyof typeof c.tierLabels] ?? catalogLabel(value))
       : catalogLabel(value)
 
-  // A merged skills category folds several raw keys; the badge counts the points the user picked,
-  // not the keys behind them (the same rule as the classic bar's).
   const grouping = useMemo(() => (kind === 'skills' ? skillCategoryGrouping(categories) : null), [kind, categories])
-  const categoryCount = grouping
-    ? grouping.categories.filter(category => categoryCheckState(category.values, facets.categories) !== 'unchecked')
-        .length
-    : facets.categories.length
-  const activeCount = categoryCount + facets.sources.length + facets.tags.length
+  const activeCount = countSelectedFacets(facets, grouping)
 
   const chips = catalogConstraintChips({
     facets,
@@ -546,6 +542,7 @@ export function CatalogToolbar({
           containerClassName="catalog-toolbar-search"
           escapeClears
           hints={searchHints}
+          inputRef={searchRef}
           onChange={value => onQueryChange?.(value)}
           placeholder={kind === 'plugins' ? c.searchPlugins : c.searchSkills}
           value={query ?? ''}

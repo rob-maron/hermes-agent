@@ -7,18 +7,12 @@ import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/lib/with-timeout'
 
 import {
   $apiRequestScope,
-  getApiRequestConnection,
-  getApiRequestProfile,
   hermesApi,
   type OwnerScope,
-  profileScoped
+  profileScoped,
+  type ResolvedOwner,
+  resolveOwnerNow
 } from './client'
-
-/** The (connection, profile) a plugin's backend call goes to. */
-interface PluginRequestScope {
-  connectionId: null | string
-  profile: null | string
-}
 
 // The agent a plugin is used for (`$focusedAgentOwner`), pushed from store/focused-agent — the same
 // no-store-import seam as setSessionOwnerResolver. Unset (no store loaded), calls ride the ambient scope.
@@ -29,13 +23,8 @@ export function setPluginRequestOwner(owner: null | ReadableAtom<null | OwnerSco
 }
 
 /** The agent the plugin is used for when known, else the window's ambient scope. */
-function pluginRequestScope(): PluginRequestScope {
-  const owner = $pluginOwner?.get()
-
-  return {
-    connectionId: owner?.connectionId || getApiRequestConnection(),
-    profile: owner?.profile || getApiRequestProfile()
-  }
+function pluginRequestScope(): ResolvedOwner {
+  return resolveOwnerNow($pluginOwner?.get() ?? undefined)
 }
 
 /** Resolve the ACTIVE backend's connection descriptor, (connectionId,
@@ -52,7 +41,7 @@ function pluginRequestScope(): PluginRequestScope {
  *  openSecondary bounds the same *For/plain pair.
  *
  *  Exported for tests. */
-export async function activeConnection(scope: PluginRequestScope = pluginRequestScope()): Promise<HermesConnection> {
+export async function activeConnection(scope: ResolvedOwner = pluginRequestScope()): Promise<HermesConnection> {
   const getConnectionFor = window.hermesDesktop.getConnectionFor
   const { connectionId, profile } = scope
 
@@ -79,6 +68,8 @@ export interface PluginRestOptions {
   /** Single-file multipart upload (see HermesApiRequest.upload). */
   upload?: { filename: string; contentType?: string; bytes: ArrayBuffer }
   timeoutMs?: number
+  /** Another profile on the focused connection. The connection guards against a stale picker. */
+  profile?: { connectionId: string; profile: string }
 }
 
 // Normalize `path` to a leading-slash suffix relative to `/api/plugins/<id>`.
@@ -109,7 +100,14 @@ export async function pluginRest<T>(pluginId: string, path: string, opts: Plugin
   }
 
   const suffix = pluginPathSuffix('pluginRest', path)
-  const owner = $pluginOwner?.get()
+  const target = opts.profile
+  if (
+    target !== undefined &&
+    (!target?.profile?.trim() || !target.connectionId || target.connectionId !== pluginRequestScope().connectionId)
+  ) {
+    throw new Error('pluginRest: choose a profile on the focused connection')
+  }
+  const owner = target ?? $pluginOwner?.get()
 
   return hermesApi<T>({
     path: `/api/plugins/${pluginId}${suffix}`,
@@ -117,7 +115,7 @@ export async function pluginRest<T>(pluginId: string, path: string, opts: Plugin
     body: opts.body,
     upload: opts.upload,
     timeoutMs: opts.timeoutMs,
-    ...profileScoped(),
+    ...profileScoped(target?.profile),
     ...(owner?.profile ? { profile: owner.profile } : {}),
     ...(owner?.connectionId ? { connectionId: owner.connectionId } : {})
   })
@@ -139,7 +137,7 @@ async function pluginSocketUrl(
   connection: HermesConnection,
   pluginId: string,
   suffix: string,
-  scope: PluginRequestScope
+  scope: ResolvedOwner
 ): Promise<PluginSocketTarget> {
   if (connection.authMode === 'native' || !hostHas('urlTokenAuth')) {
     const mint = window.hermesDesktop.getPluginWsUrl
@@ -170,7 +168,7 @@ async function pluginSocketUrl(
   return url.toString()
 }
 
-const scopeKey = (scope: PluginRequestScope) => `${scope.connectionId ?? ''}\n${scope.profile ?? ''}`
+const scopeKey = (scope: ResolvedOwner) => `${scope.connectionId ?? ''}\n${scope.profile ?? ''}`
 
 /** The plugin WebSocket door — the live twin of `pluginRest`, scoped the same
  *  way: `path` is relative to `/api/plugins/<pluginId>` ('/events' → the

@@ -1,3 +1,5 @@
+import type { MarketTranslations } from './en_market'
+
 export interface CatalogTranslations {
   add: string
   added: string
@@ -103,4 +105,6 @@ export interface CatalogTranslations {
     callCount: (count: string, calls: number) => string
     themes: Record<'work' | 'create' | 'recall' | 'connect' | 'more', { label: string; blurb: string }>
   }
+  /** Hermes Market (redesign): its header, overview and Skills directory. */
+  market: MarketTranslations
 }

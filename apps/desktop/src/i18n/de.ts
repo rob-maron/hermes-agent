@@ -15,6 +15,7 @@ import { deFirstRun } from './de_first_run'
 import { deGatewayHost } from './de_gateway_host'
 import { deInbox } from './de_inbox'
 import { deLocalModels } from './de_local_models'
+import { deMarket } from './de_market'
 import { deMemoryLayers } from './de_memory_layers'
 import { deModelMenu } from './de_model_menu'
 import { deModelSettings } from './de_model_settings'
@@ -39,6 +40,7 @@ import { simplifiedAgentsCopy } from './simplified-agents'
 
 export const deOverrides = {
   catalog: {
+    market: deMarket,
     searchCategories: 'Kategorien suchen',
     noCategoryMatches: (query: string) => `Keine Kategorien entsprechen „${query}“.`,
     clearSearch: 'Suche löschen',

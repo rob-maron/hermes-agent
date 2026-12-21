@@ -1,3 +1,4 @@
+import { enMarket } from './en_market'
 import type { CatalogTranslations } from './types_catalog'
 
 export const enCatalog: CatalogTranslations = {
@@ -106,5 +107,6 @@ export const enCatalog: CatalogTranslations = {
       connect: { label: 'Connect and reach out', blurb: 'Accounts, other agents, the smart home and search beyond the web.' },
       more: { label: 'More tools', blurb: 'Everything else this profile can switch on.' }
     }
-  }
+  },
+  market: enMarket
 }

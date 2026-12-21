@@ -133,13 +133,18 @@ const BUNDLED_SKILL: SkillInfo = {
   usage: 4
 }
 
-async function renderMarketSkills(props: Partial<Parameters<typeof CapabilitiesView>[0]> = {}) {
+/** Hermes Market's Skills directory, on its Community view (the public catalog) unless `path` says
+ *  otherwise: a bare `?tab=skills` opens on the agent's own skills. */
+async function renderMarketSkills(
+  props: Partial<Parameters<typeof CapabilitiesView>[0]> = {},
+  path = '/capabilities?tab=skills&view=discover'
+) {
   let result!: ReturnType<typeof render>
 
   await act(async () => {
     result = render(
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter initialEntries={['/capabilities?tab=skills']}>
+        <MemoryRouter initialEntries={[path]}>
           <CapabilitiesView surface="capabilities" {...props} />
         </MemoryRouter>
       </QueryClientProvider>
@@ -193,7 +198,7 @@ describe('HADESK-420: Hermes Market skill detail lock toggle and Edit visibility
     const card = (await screen.findByRole('button', { name: 'path-simulation' })).closest('article')!
     // Cards keep the status indicator while the skill is locked.
     expect(card.querySelector('[data-slot="skill-locked-indicator"]')).not.toBeNull()
-    // Per-agent enablement switch stays off Market ($capabilitiesManagedPerAgent intact).
+    // On/off lives on Your skills; a Community card carries no switch.
     expect(screen.queryByRole('switch', { name: 'path-simulation' })).toBeNull()
 
     fireEvent.click(within(card).getByRole('button', { name: 'path-simulation' }))
@@ -222,6 +227,35 @@ describe('HADESK-420: Hermes Market skill detail lock toggle and Edit visibility
     )
     expect(within(dialog).getByText(TRANSLATIONS.en.skills.unlockedHint)).toBeTruthy()
     await waitFor(() => expect(card.querySelector('[data-slot="skill-locked-indicator"]')).toBeNull())
+  })
+
+  it("has no on/off switches in Hermes Market's catalog: an agent's skills are switched in its own list", async () => {
+    await renderMarketSkills()
+
+    // The public catalog, the agent's skills among its cards.
+    await screen.findByRole('button', { name: 'path-simulation' })
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TRANSLATIONS.en.catalog.market.community)
+    expect(screen.queryByRole('switch')).toBeNull()
+  })
+
+  it("opens Hermes Market's Skills on the agent's own skills, each with its switch", async () => {
+    await renderMarketSkills({}, '/capabilities?tab=skills')
+
+    const directory = TRANSLATIONS.en.catalog.market.directory
+
+    const toggle = await screen.findByRole<HTMLButtonElement>('switch', { name: 'arxiv' })
+
+    await waitFor(() => expect(toggle.disabled).toBe(false))
+    fireEvent.click(toggle)
+    await waitFor(() => expect(setSkillEnabled).toHaveBeenCalledWith('arxiv', false, 'default'))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(directory.views.yours)
+
+    const views = within(screen.getByRole('group', { name: directory.viewsLabel })).getAllByRole('button')
+
+    expect(views.map(view => [view.textContent, view.getAttribute('aria-pressed')])).toEqual([
+      [directory.views.yours, 'true'],
+      [directory.views.community, 'false']
+    ])
   })
 
   it('offers the working lock toggle for bundled skills on Hermes Market too', async () => {

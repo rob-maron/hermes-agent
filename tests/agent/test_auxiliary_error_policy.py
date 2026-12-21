@@ -162,6 +162,26 @@ def test_behaviour(case, error, provider, expected):
     assert {key: getattr(outcome, key) for key in expected} == expected, (case, outcome.result)
 
 
+@pytest.mark.parametrize("is_async", [False, True])
+@pytest.mark.parametrize("provider,message", [
+    ("auto", "No eligible endpoint"),
+    # Even an apparent parameter error must not trigger repair and resend.
+    ("nous", "Unsupported parameter: 'temperature' is not supported with this model."),
+])
+@pytest.mark.parametrize("status,code", [
+    (403, "provider_blocked_by_org_policy"),
+    (403, "model_blocked_by_org_policy"),
+    (403, "model_incompatible_with_zero_retention"),
+    (404, "provider_policy_may_restrict"),
+])
+def test_org_policy_stops_auxiliary_recovery(status, code, provider, message, is_async):
+    error = sdk(status, message, code=code, wrapped=is_async)
+    outcome = run_ladder(error, provider=provider, is_async=is_async)
+    assert outcome.result is error
+    assert outcome.attempts == 1
+    assert not (outcome.fell_back or outcome.rotated or outcome.refreshed or outcome.unhealthy)
+
+
 # (case id, summary request's error, compression aborts with the transcript intact): the ladder hands a safety
 # refusal back to the compressor; only Gemini's prompt block aborts, other refusals keep the fallback summary.
 COMPRESSION_BEHAVIOUR = [

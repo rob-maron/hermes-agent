@@ -139,6 +139,21 @@ describe('public catalog data', () => {
     expect(http.imageUrl).toBeNull()
   })
 
+  it('uses the GitHub repo owner for official and verified plugin logos only', () => {
+    const repo = 'https://github.com/example-org/plugin'
+    const plugins = parseCatalog('plugins', [
+      { name: 'first', tier: 'official', repo },
+      { name: 'second', tier: 'verified', repo },
+      { name: 'community', tier: 'community', repo },
+      { name: 'offsite', tier: 'verified', repo: 'https://github.com.example.org/owner/plugin' },
+      { name: 'incomplete', tier: 'verified', repo: 'https://github.com/owner/' }
+    ])
+    const logo = 'https://github.com/example-org.png?size=96'
+
+    expect(plugins.map(entry => entry.logoUrl)).toEqual([logo, logo, undefined, undefined, undefined])
+    expect(parseCatalog('skills', [{ name: 'skill', source: 'official', repo }])[0].logoUrl).toBeUndefined()
+  })
+
   it('rejects a non-catalog response instead of treating an error payload as an empty catalog', () => {
     expect(() => parseCatalog('skills', { error: 'Service unavailable' })).toThrow('Invalid catalog response')
   })

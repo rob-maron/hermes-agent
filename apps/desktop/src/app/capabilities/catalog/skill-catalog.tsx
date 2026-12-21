@@ -15,7 +15,7 @@ import type { SkillHubSourcesResponse } from '@/types/skill-hub'
 import { skillSearchTerms, usageOf } from '../skills/skills-data'
 
 import { CatalogAlert } from './catalog-alert'
-import { CatalogBrowser } from './catalog-browser'
+import { CatalogBrowser, type CatalogOwnList } from './catalog-browser'
 import { type CatalogEntry, parseCatalog } from './catalog-data'
 
 interface SkillCatalogProps {
@@ -28,6 +28,8 @@ interface SkillCatalogProps {
   onDrilldownChange?: (active: boolean) => void
   actions?: ReactNode
   headerActions?: ReactNode
+  installedOnly?: boolean
+  ownList?: (list: CatalogOwnList, skills: OwnedSkill[]) => ReactNode
   installedPending?: boolean
   notice?: ReactNode
   renderDetailPane?: (skill: SkillInfo) => ReactNode
@@ -191,6 +193,19 @@ const installedSkillCatalog = memoArgs(function installedSkillCatalog(
   return { entries, skillsById, isInstalled, isSuperseded, matchInstalled, officialFor }
 })
 
+export interface OwnedSkill {
+  entry: CatalogEntry
+  skill?: SkillInfo
+}
+
+const ownedSkills = memoArgs((catalog: ReturnType<typeof installedSkillCatalog>): OwnedSkill[] =>
+  catalog.entries.flatMap(entry => {
+    const skill = catalog.skillsById.get(entry.id)
+
+    return skill ? [{ entry, skill }] : []
+  })
+)
+
 /** Public discovery and the profile's local skills share one browser. Management
  * stays in SkillsTab; catalog install actions have exactly one owner here. */
 export function SkillCatalog(props: SkillCatalogProps) {
@@ -213,7 +228,9 @@ function ScopedSkillCatalog({
   onDetailEscape,
   onDetailExit,
   renderInstalledDetail,
-  renderInstalledAction
+  renderInstalledAction,
+  installedOnly,
+  ownList
 }: SkillCatalogProps) {
   const { t } = useI18n()
   // The redesign keeps the feed's frame still while the hub fills in; rows arrive in place.
@@ -327,6 +344,8 @@ function ScopedSkillCatalog({
       drilldownActive={drilldownActive}
       headerActions={headerActions}
       installedEntries={catalog.entries}
+      installedFailed={Boolean(officialError || hubError || notice)}
+      installedOnly={installedOnly}
       installedPending={installedPending || identityPending}
       isInstalled={catalog.isInstalled}
       isInstalling={entry => installing.has(installIdentifier(entry) ?? '')}
@@ -367,6 +386,7 @@ function ScopedSkillCatalog({
       onDrilldownChange={onDrilldownChange}
       onInstall={install}
       onQueryChange={onQueryChange}
+      ownList={ownList && (list => ownList(list, ownedSkills(catalog)))}
       query={query}
       renderDetailPane={entry => {
         const skill = catalog.skillsById.get(entry.id)

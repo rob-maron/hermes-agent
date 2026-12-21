@@ -11,6 +11,7 @@ export type CatalogKind = 'skills' | 'plugins'
 export interface CatalogEntry {
   id: string
   name: string
+  title?: string
   description: string
   overview: string
   category: string
@@ -36,6 +37,7 @@ export interface CatalogEntry {
   docsUrl: string | null
   /** Catalog-provided media, restricted to the same GitHub hosts as the website. */
   imageUrl: string | null
+  logoUrl?: string
   screenshots?: string[]
   addedAt?: string
   /** Installed skill the user locked against agent edits. */
@@ -112,6 +114,15 @@ function searchNames(name: string, identifier: string) {
   return byIdentifier === byName ? [byName] : [byName, byIdentifier]
 }
 
+// Community repositories often belong to individuals. Only show publisher avatars for these two tiers.
+function publisherLogo(tier: string, repo: string) {
+  if (tier !== 'official' && tier !== 'verified') {
+    return
+  }
+  const owner = /^https:\/\/github\.com\/([a-z0-9-]+)\/[\w.-]+/i.exec(repo)?.[1]
+  return owner ? `https://github.com/${owner}.png?size=96` : undefined
+}
+
 /** Where an entry points: install id, source/docs links, artwork. */
 function catalogLinks(kind: CatalogKind, row: any, rawName: string, source: string) {
   return {
@@ -127,6 +138,7 @@ function catalogLinks(kind: CatalogKind, row: any, rawName: string, source: stri
     sourceUrl: webUrl(row.repo || row.sourceUrl),
     docsUrl:
       webUrl(row.docsUrl) || (text(row.docsPath) ? `${CATALOG_ORIGIN}/docs/user-guide/skills/${text(row.docsPath)}` : null),
+    logoUrl: kind === 'plugins' ? publisherLogo(source, text(row.repo)) : undefined,
     imageUrl: curationOwnsArtwork(kind, row) ? officialCatalogArtwork(kind, row) : catalogImageUrl(row.image),
     screenshots:
       kind === 'plugins'
@@ -166,10 +178,12 @@ function catalogEntry(kind: CatalogKind, row: any): CatalogEntry {
   const requirements = strings(kind === 'plugins' ? caps.requiresEnv : row.envVars)
   const author = text(row.maintainer ?? row.author)
   const description = text(row.description)
+  const title = text(row.title) || undefined
 
   return {
     id: `${source}:${identifier}`,
     name,
+    title,
     description,
     overview: text(row.overview),
     category,
@@ -196,6 +210,7 @@ function catalogEntry(kind: CatalogKind, row: any): CatalogEntry {
       name,
       identifier,
       catalogLabel(name),
+      title,
       description,
       text(row.overview),
       author,
@@ -216,7 +231,7 @@ function catalogEntry(kind: CatalogKind, row: any): CatalogEntry {
     // Normalized once here, off the typing path: per-keystroke normalization of a 100k-row feed
     // cost ~180 ms on a one-letter search. The display label (`catalogLabel`) normalizes to the
     // same text as the name, so name and identifier cover it.
-    searchNames: searchNames(name, identifier),
+    searchNames: title ? [...searchNames(name, identifier), searchText(title)] : searchNames(name, identifier),
     searchMetadata: searchText([...tools, ...commands, category, categoryLabel, author, ...tags].filter(Boolean).join(' '))
   }
 }

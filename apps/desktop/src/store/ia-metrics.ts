@@ -27,16 +27,21 @@ const countedStates = new Set<IaAction>()
 
 /** Count `action` once per page load, the first time `$holds` is true while collection is on. It is
  *  re-read when the consent answer arrives: a state that started before it (a splash shown at boot)
- *  still counts if it holds then, while one that ended first never does. The latch belongs to the
- *  page load, not the subscription, so a re-subscribe (a remounted view) never counts it again.
+ *  still counts if it holds then, while one that ended first never does. The default latch lasts for the page load. A view may instead supply a set shared
+ *  by all of its shelves for the duration of one visit.
  *  Returns the unsubscribe. */
-export function observeIaState(action: IaAction, $holds: ReadableAtom<boolean>): () => void {
+export function observeIaState(
+  action: IaAction,
+  $holds: ReadableAtom<boolean>,
+  counted: Set<IaAction> = countedStates
+): () => void {
+  let active = true
   const note = () => {
-    if (countedStates.has(action) || !$holds.get() || !desktopMetricsEnabled() || !$recordsIaMetrics.get()) {
+    if (!active || counted.has(action) || !$holds.get() || !desktopMetricsEnabled() || !$recordsIaMetrics.get()) {
       return
     }
 
-    countedStates.add(action)
+    counted.add(action)
     recordIaAction(action, 'state')
   }
 
@@ -50,7 +55,10 @@ export function observeIaState(action: IaAction, $holds: ReadableAtom<boolean>):
 
   note()
 
-  return () => stops.forEach(stop => stop())
+  return () => {
+    active = false
+    stops.forEach(stop => stop())
+  }
 }
 
 export function resetIaStatesForTests(): void {

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { atom } from 'nanostores'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { $apiRequestScope } from '@/api/client'
@@ -15,8 +16,13 @@ import {
   resetDesktopMetricsForTests,
   tickDesktopMetrics
 } from './desktop-metrics'
-import { immediateMetricsLocks, setMetricsGate, settleMetrics, storedMetricsAggregate } from './desktop-metrics-test-locks'
-import { captureIaRecorder, recordIaAction } from './ia-metrics'
+import {
+  immediateMetricsLocks,
+  setMetricsGate,
+  settleMetrics,
+  storedMetricsAggregate
+} from './desktop-metrics-test-locks'
+import { captureIaRecorder, observeIaState, recordIaAction } from './ia-metrics'
 import { IA_ACTION_IDS, themeModePick } from './ia-metrics-contract'
 import { $shellChoice } from './shell-variant'
 
@@ -53,6 +59,29 @@ it('collects only consenting v2 interactions and closed codes, never identity or
   expect(stored()).not.toContain('ia.rail.chat')
   await setMetricsGate(captureDesktopMetricsGate, 'off')
   expect(stored()).toBe('')
+})
+
+it('counts a still-visible Market shelf once per visit when consent finishes loading', async () => {
+  const visible = atom(true)
+  const seen = new Set<Parameters<typeof observeIaState>[0]>()
+  const action = 'ia.market.visible_skills'
+  const stops = [observeIaState(action, visible, seen), observeIaState(action, visible, seen)]
+  const stopHidden = observeIaState('ia.market.visible_preview', visible, seen)
+  stopHidden()
+  try {
+    expect(seen.size).toBe(0)
+    await setMetricsGate(captureDesktopMetricsGate, 'on')
+    await settleMetrics()
+    expect([...seen]).toEqual([action])
+    expect(stored()).toContain('ia.market.visible_skills|state')
+    expect(stored()).not.toContain('ia.market.visible_preview')
+    visible.set(false)
+    visible.set(true)
+    await settleMetrics()
+    expect(stored()).toContain('"ia.market.visible_skills|state":1')
+  } finally {
+    stops.forEach(stop => stop())
+  }
 })
 
 it('drops async results after a scope or consent change, including opt-out then opt-in', async () => {
@@ -104,7 +133,7 @@ it.each([
   // The shared sink protects classic actions and immediate events too.
   recordAction('session.new', 'shortcut')
   recordFeatureUse('projects')
-  recordFriction('error_toast', 'timeout')
+  await recordFriction('error_toast', 'timeout')
   recordOnboarding('guide', 'reached')
   await setMetricsGate(captureDesktopMetricsGate, 'on') // A late consent answer cannot re-open A's gate.
   bindDesktopMetrics(requestA, alphaKey) // Nor can an obsolete binding.

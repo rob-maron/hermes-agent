@@ -28,6 +28,25 @@ DESKTOP_BUTTON_ACTION_IDS = frozenset({
 })
 # Content-free IA counters; mirrored by store/ia-metrics-contract.ts in Desktop.
 DESKTOP_IA_ACTIONS = {
+    "market": (
+        "discover", "plugins", "yours", "community",
+        "contributed", "search_used", "search_no_picks", "search_submit",
+        "search_followup", "search_sidebar", "search_resource", "search_failure",
+        "filters", "filter_kind", "filter_category", "filter_tag",
+        "filter_installation", "filter_source", "filter_clear", "filter_shared_by",
+        "install_preview", "install_preview_cancel", "install_preview_failure", "install_preview_success",
+        "update_preview", "update_preview_cancel", "update_preview_failure", "update_preview_success",
+        "sort_changed", "more", "build", "plugins_detail",
+        "skills_detail", "plugins_install", "skills_install", "plugins_search",
+        "skills_search", "yours_search", "yours_open", "yours_filter",
+        "yours_toggle", "scope", "detail_related", "visible_official",
+        "open_official", "all_official", "visible_preview", "open_preview",
+        "visible_skills", "open_skills", "all_skills", "visible_partner",
+        "open_partner", "all_partner", "visible_tools", "open_tools",
+        "all_tools", "visible_community", "open_community", "all_community",
+        "visible_plugin_results", "open_plugin_results", "all_plugin_results", "visible_skill_results",
+        "open_skill_results", "all_skill_results",
+    ),
     "rail": ('chat', 'profiles', 'capabilities', 'artifacts', 'cron', 'plugin'),
     "drawer": ('settings',),
     "session": ('opened_pinned', 'opened_agent', 'opened_search'),

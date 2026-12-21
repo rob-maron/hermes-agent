@@ -1,6 +1,6 @@
 import './page-search-shell.css'
 
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { SearchField } from '@/components/ui/search-field'
@@ -110,6 +110,47 @@ export function PageStickyTabTrailing({ children }: { children: ReactNode }) {
  *  headerless surfaces, where those tools render in the page body. */
 export function usePageStickySecondary(): boolean {
   return useContext(PageStickyControlsContext)?.secondaryEnabled ?? false
+}
+
+/** Pages without a tab row share one sticky slot for primary and secondary controls.
+ * Hiding the bar restores inline controls without remounting the page. */
+export function PageToolsBar({
+  action,
+  children,
+  hidden = false,
+  title
+}: {
+  action?: ReactNode
+  children: ReactNode
+  hidden?: boolean
+  title?: ReactNode
+}) {
+  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null)
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const [trailing, setTrailing] = useState<HTMLElement | null>(null)
+  const scroller = useMemo(() => sentinel?.closest<HTMLElement>('[data-slot="page-scroll"]') ?? null, [sentinel])
+  const pinned = usePageStickyTitle(scroller, sentinel)
+
+  const controls = useMemo<PageStickyControlsSlot | null>(
+    () => (hidden ? null : { node: slot, secondary: slot, secondaryEnabled: true, tabTrailing: trailing }),
+    [hidden, slot, trailing]
+  )
+
+  return (
+    <PageStickyControlsContext.Provider value={controls}>
+      {!hidden && (
+        <>
+          <PageHeaderSentinel ref={setSentinel} />
+          <PageStickyBar data-tools-bar="" showTitle={pinned} title={title}>
+            <div className="page-sticky-slot" ref={setSlot} />
+            {action}
+            <div className="page-sticky-tab-actions" data-slot="page-sticky-row-tab-trailing" ref={setTrailing} />
+          </PageStickyBar>
+        </>
+      )}
+      {children}
+    </PageStickyControlsContext.Provider>
+  )
 }
 
 // Tabs are data, not nodes: the shell owns their presentation so every page

@@ -98,6 +98,20 @@ def test_theme_and_mode_picks_are_closed_action_ids(marks):
     _assert_valid(marks.rows)
 
 
+def test_market_actions_are_content_free_and_unknown_labels_collapse(marks):
+    actions = ["ia.market.visible_skills", "ia.market.contributed", "ia.market.skills_install",
+               "ia.market.visible_preview", "ia.market.open_preview", "ia.market.search_no_picks",
+               "ia.market.filter_shared_by", "ia.market.install_preview",
+               "ia.market.update_preview", "ia.market.update_preview_failure",
+               "ia.market.install_preview_success", "ia.market.install_preview_cancel"]
+    assert _rpc("shared_metrics.desktop_daily", day="2026-09-26",
+                actions=[{"action": a, "via": "state", "count": 1}
+                         for a in [*actions, "ia.market.private_search_term"]])["result"] == {"recorded": True}
+    assert sorted(d["action"] for _, d, _ in _stored(contract.DESKTOP_ACTION_USE_METRIC)) == sorted(
+        [*actions, "other"])
+    _assert_valid(marks.rows)
+
+
 def test_sidebar_messaging_states_count_once_per_day_and_stay_closed(marks):
     areas = ("sidebar_messaging_eligible", "sidebar_messaging_hidden", "sidebar_messaging_tooltip_shown")
     for _ in range(10):

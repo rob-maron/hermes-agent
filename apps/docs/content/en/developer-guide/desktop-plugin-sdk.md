@@ -100,6 +100,7 @@ moves is the place it lands:
 | `panes` | The pane tree: a pane stacks with its `placement` role's zone (left beside Sessions, right in the right column, bottom under the chat) or docks where `dock` says. | The same pane tree and placement rules. |
 | `panes` with `collapsible: true` | Leave the grid below 640px and reveal as an edge overlay. | Leave the grid below 1024px and open as a sheet past the rail; a plugin pane's sheet keeps the `width` it declared (up to the room a sheet may take). |
 | `routes` | A full page in the workspace pane. | A page painted over the kept chat (the chat stays mounted underneath). |
+| `market.skills.tabs` | A choice beside the combined catalog in Capabilities → Skills. | A tab between Your skills and Community in Hermes Market → Skills. |
 | Page sizing | The page gets a block box with a definite height. | The same. Size your root with `h-full`; a `flex-1 min-h-0` root collapses to its content in both shells. |
 | `sidebar.nav` | A nav row in the sidebar. | A button on the 60px global rail: your `codicon`, your `label` as its tooltip, lit on your route and its sub-routes; right-click opens your Settings ▸ Plugins page. |
 | `sidebarNav.prefs` | Hide/order the nav rows. | The same ids on the rail (`capabilities`, `artifacts`, `cron`, plugin pages). Chats and Agents lead and Settings stays at the foot; `new-session` and `messaging` have no rail button. |
@@ -284,6 +285,7 @@ Import the area constants from the SDK; each area has its own `data` payload.
 |---------|--------|-------------|
 | Layout pane | `PANES_AREA` (`'panes'`) | `title` + `render` + `data: { placement, dock?, width?, height? }` |
 | Full page | `ROUTES_AREA` | `data: { path }` + `render` |
+| Skills tab | `MARKET_SKILLS_TABS_AREA` | `title` + `render`, optional `order` |
 | Sidebar nav | `SIDEBAR_NAV_AREA` | `data: { path, label, codicon }` |
 | Status bar | `STATUSBAR_AREAS.left` / `.right` | `render` (or `data` as `StatusbarItem`) |
 | Title bar | `TITLEBAR_AREAS.left` / `.center` / `.right` | `data` as `TitlebarTool`, or a mount-scoped `<Contribute>` |
@@ -363,6 +365,65 @@ ctx.registerMany([
 
 `codicon` is a [VS Code codicon](https://microsoft.github.io/vscode-codicons/dist/codicon.html)
 id. Navigate to a route from anywhere with `host.navigate('/my-page')`.
+
+### Skills tabs
+
+Register a tab under **Hermes Market → Skills**. Desktop supplies scrolling and the tab
+switcher. It mounts `render` only while selected, outside embedded skill editors. Use a
+namespace import so older hosts can fall back to a page and sidebar row.
+
+```javascript
+import * as sdk from '@hermes/plugin-sdk'
+
+if (typeof sdk.MARKET_SKILLS_TABS_AREA === 'string') {
+  ctx.register({
+    area: sdk.MARKET_SKILLS_TABS_AREA,
+    id: 'library',
+    title: 'Library',
+    render: () => jsx(Library, {}),
+    // Omit data for a tab without Discover cards.
+    data: { label: 'Library', sharedBy: 'Your library', discover: LibrarySource }
+  })
+}
+```
+
+On Discover, Desktop mounts the optional `discover` component with `profile`, `publish` and an
+optional `limit`. The shelf needs at most `limit` cards from your source. When the limit is
+omitted, publish all eligible rows for local search and filtering. The limit can change
+without remounting the component. Apply permissions and ordering before limiting the list.
+The `profile` prop contains only `connectionId` and `profile`. Either may be null if unspecified.
+Load only rows visible to that agent. In an effect, replace the list whenever it changes.
+Publish `[]` on loss of access or connection.
+
+```javascript
+publish(rows.map(row => ({
+  id: row.id,
+  name: row.name,
+  description: row.summary,
+  category: row.category,
+  installed: row.installed,
+  open: () => openLibraryItem(row.id),
+  action: row.installed ? undefined : {
+    kind: 'install',
+    label: 'Install',
+    run: done => reviewInLibrary(row.id, done)
+  }
+})))
+```
+
+Each `MarketSkillPreview` requires a stable string `id`, a `name` and an `open` callback.
+An optional `usageLabel` supplies display text. In `MarketSkillsTabData`, the **Shared by**
+filter uses `sharedBy` or the tab title. The card byline uses `label` or that filter label.
+Desktop searches locally and sends no search terms to the plugin. Discover takes one
+card per tab in registry order before a second, up to two contributed cards.
+
+For install and update actions, recheck access and agent selection in the plugin.
+Call `done` once with `'success'`, `'failure'` or `'cancel'`. With metrics enabled, Desktop
+counts the outcome separately from the click without recording identifiers or skill content.
+
+Deep-link with the registered ID (`pluginId:localId`), as in
+`sdk.host.navigate('/capabilities?tab=skills&view=example%3Alibrary')`. Disabling
+the plugin removes its tabs and cards and returns a selected tab to the built-in default.
 
 ### Status bar and title bar
 
@@ -2686,7 +2747,11 @@ register(ctx) {
 
 `ctx.rest` is agent-aware and rejects path traversal (`..`) so you can never
 address another plugin's API or a core route through it. `PluginRestOptions` is
-`{ method?, body?, upload?: { filename, contentType?, bytes }, timeoutMs? }`.
+`{ method?, body?, upload?: { filename, contentType?, bytes }, timeoutMs?, profile? }`.
+Omit `profile` to follow the focused agent. To target another profile on the same connection,
+capture the focused owner's `connectionId` when listing agents with `host.profiles.list(scope)`.
+Pass `{ profile: { connectionId, profile } }` on each request. A connection mismatch rejects
+the call. Stop if the owner changes during review.
 
 `ctx.socket` auto-reconnects with backoff until disposed. **It resolves to a no-op
 on OAuth remotes** (single-use WS tickets are core-managed) — treat the socket as
@@ -2835,7 +2900,7 @@ pipeline as a trust boundary.
 |----------|---------|
 | Host | `host` (`.state.*`, `.settings`, `.notify`, `.notifyError`, `.navigate`, `.onEvent`, `.logs`, `.status`, `.restartGateway`, `.request`, `.composer`, `.spellcheck`, `.sessions`, `.skills`, `.toolsets`, `.profiles`, `.pluginDecisions`) |
 | Plugin contract | `HermesPlugin`, `PluginContext`, `PluginContribution`, `PluginStorage`, `PluginFiles`, `PluginFolder`, `PluginFileEntry`, `PluginFilesResult`, `PluginOs`, `PluginPet`, `PetSayOptions`, `PetMessageTone`, `PluginAppActionId`, `PluginAppActionInfo`, `PluginRunActionResult`, `PLUGIN_APP_ACTIONS`, `PluginRestOptions`, `PluginNativeNotificationInput`, `PluginNotificationAction`, `HermesOpenTarget`, `Contribution` |
-| Area constants | `PANES_AREA`, `ROUTES_AREA`, `SIDEBAR_NAV_AREA`, `STATUSBAR_AREAS`, `TITLEBAR_AREAS`, `WORKSPACE_PAGE_HEADER_AREA`, `PALETTE_AREA`, `KEYBINDS_AREA`, `THEMES_AREA`, `COMPOSER_AREAS`, `MODEL_MENU_ROW_AREA`, `KANBAN_CARD_AREAS`, `SESSION_ROW_AREAS`, `SIDEBAR_NAV_PREFS_AREA`, `APPEARANCE_AREAS`, `SETTINGS_PLUGINS_AREA` |
+| Area constants | `PANES_AREA`, `ROUTES_AREA`, `MARKET_SKILLS_TABS_AREA`, `SIDEBAR_NAV_AREA`, `STATUSBAR_AREAS`, `TITLEBAR_AREAS`, `WORKSPACE_PAGE_HEADER_AREA`, `PALETTE_AREA`, `KEYBINDS_AREA`, `THEMES_AREA`, `COMPOSER_AREAS`, `MODEL_MENU_ROW_AREA`, `KANBAN_CARD_AREAS`, `SESSION_ROW_AREAS`, `SIDEBAR_NAV_PREFS_AREA`, `APPEARANCE_AREAS`, `SETTINGS_PLUGINS_AREA` |
 | Area payloads | `PluginSettingsPage`, `PluginSettingsSubpage` (+ `pluginSettingsHref`), `RouteContribution`, `SidebarNavContribution`, `StatusbarItem`, `TitlebarTool`, `PaletteContribution`, `KeybindContribution`, `ComposerMiddleware`, `ComposerAttachmentProvider`, `ComposerContextMenuProvider` (+ `ComposerContextMenuItem`, `ComposerContextMenuContext`, `ComposerContextMenuAction`), `SessionRowSlotContribution`, `KanbanCardBadgeContribution` (+ `KanbanCard`, `KanbanCardBoard`, `KanbanCardBadge`, `KanbanCardBadgeTone`, `KANBAN_CARD_BADGE_HUES`, `KANBAN_CARD_BADGE_LIMITS`), `SidebarNavPrefsContribution` |
 | React / state | `useValue`, `atom`, `computed`, `useQuery`, `useMutation`, `useQueryClient`, `queryClient`, `Contribute`, `WorkspacePageHeaderControl` |
 | Theming | `useTheme`, `requestTheme`, `setAccentOverride`, `$accentOverride`, `retintTheme`, `themeHue`, `DesktopTheme`, `DesktopThemeColors`, plus OKLCH math (`hexToOklch`, `oklchToHex`, `oklchToSrgb255`, `mixOklab`, `maxChroma`, `hueDelta`, `normalizeHex`) and sRGB measures (`contrastRatio` — `number | null`, null for unparseable input — `readableOn`) |

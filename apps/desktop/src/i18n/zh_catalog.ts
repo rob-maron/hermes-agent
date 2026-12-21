@@ -1,6 +1,8 @@
 import type { TranslationOverrides } from './define-locale'
+import { zhMarket } from './zh_market'
 
 export const zhCatalog = {
+  market: zhMarket,
   add: '添加',
   added: '已添加',
   discover: '发现',

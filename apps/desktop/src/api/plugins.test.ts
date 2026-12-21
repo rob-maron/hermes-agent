@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setApiRequestConnection, setApiRequestProfile } from '@/hermes'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS } from '@/lib/with-timeout'
 
-import { activeConnection, pluginSocket, setPluginRequestOwner } from './plugins'
+import { activeConnection, pluginRest, pluginSocket, setPluginRequestOwner } from './plugins'
 
 // desktop.getConnection/getConnectionFor are IPC round-trips into the main
 // process with no timeout of their own (#93454). A wedged main-process
@@ -471,5 +471,42 @@ describe('pluginSocket credentials and refusals (PLG-1)', () => {
     expect(mint).toHaveBeenCalledTimes(2)
     expect(FakeSocket.all).toHaveLength(1)
     dispose()
+  })
+})
+
+describe('pluginRest agent routing', () => {
+  afterEach(() => {
+    setPluginRequestOwner(null)
+    setApiRequestConnection(null)
+    Reflect.deleteProperty(window, 'hermesDesktop')
+  })
+
+  const bridge = () => {
+    const api = vi.fn(async (_request: { connectionId?: string; profile?: string }) => ({}))
+
+    Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: { api } })
+
+    return api
+  }
+
+  it('allows a sibling profile and refuses a stale selection after the focused connection changes', async () => {
+    const api = bridge()
+    const owner = atom({ connectionId: 'shared', profile: 'default' })
+    setPluginRequestOwner(owner)
+    setApiRequestConnection('other')
+    const profile = { connectionId: 'shared', profile: 'research' }
+
+    await pluginRest('sample', '/items')
+    await pluginRest('sample', '/items', { profile })
+    await expect(pluginRest('sample', '/items', { profile: { ...profile, profile: ' ' } })).rejects.toThrow('profile')
+    owner.set({ connectionId: 'other', profile: 'default' })
+    await expect(pluginRest('sample', '/items', { profile })).rejects.toThrow('focused connection')
+    await pluginRest('sample', '/items')
+
+    expect(api.mock.calls.map(([request]) => [request.connectionId, request.profile])).toEqual([
+      ['shared', 'default'],
+      ['shared', 'research'],
+      ['other', 'default']
+    ])
   })
 })

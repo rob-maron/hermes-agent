@@ -23,6 +23,7 @@ import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { AlertTriangle, CheckCircle2, FolderOpen, Loader2, Monitor, MoreHorizontal, Package, RefreshCw, Trash2 } from '@/lib/icons'
 import { queryClient } from '@/lib/query-client'
+import { useStoreSelector } from '@/lib/use-session-slice'
 import { cn } from '@/lib/utils'
 import {
   $agentPluginsPendingRestart,
@@ -67,6 +68,7 @@ import { CatalogAlert } from '../catalog/catalog-alert'
 import { CatalogBrowser } from '../catalog/catalog-browser'
 import { type CatalogEntry, parseCatalog } from '../catalog/catalog-data'
 import { CatalogSwitch } from '../catalog/catalog-switch'
+import { marketAction } from '../market/market-metrics'
 
 import { DesktopHalfMismatchNotice, DesktopHalfRefusalNotice } from './desktop-half-mismatch'
 import { useDesktopPluginToggle } from './desktop-toggle'
@@ -647,10 +649,12 @@ function PackageRow({
  *  ways in (the catalog, a Git repository) are on the Capabilities page. */
 export function PluginActions({
   profile,
+  market = false,
   install = true,
   checkForUpdates = false,
   pendingUpdates = 0
 }: {
+  market?: boolean
   profile: ProfileScope
   install?: boolean
   /** The agent's own Plugins page: offer the on-demand update check (never the classic header). */
@@ -664,11 +668,16 @@ export function PluginActions({
   const p = t.skills.plugins
   const requestGateway = useSettingsGatewayRequest()
   const owner = useSettingsOwner()
-  const gatewayState = useStore($gatewayState)
+  const showMenu = portal && !checkForUpdates
   const scope = profileParam(profile)
-  const auto = useStore($pluginAutoUpdate)
-  const autoForScope = auto && auto.profile === scope && auto.ownerKey === requestGateway.ownerKey ? auto : null
-  const updateRunning = isPluginUpdateAllRunning(useStore($pluginUpdateAllRunning), scope, requestGateway.ownerKey)
+  const online = useStoreSelector($gatewayState, state => showMenu && state === 'open')
+  const autoForScope = useStoreSelector($pluginAutoUpdate, auto =>
+    showMenu && auto?.profile === scope && auto.ownerKey === requestGateway.ownerKey ? auto : null
+  )
+  const updateRunning = useStoreSelector(
+    $pluginUpdateAllRunning,
+    running => showMenu && isPluginUpdateAllRunning(running, scope, requestGateway.ownerKey)
+  )
   const [checking, setChecking] = useState(false)
 
   const runCheckForUpdates = async () => {
@@ -686,15 +695,23 @@ export function PluginActions({
   }
 
   useEffect(() => {
-    if (portal && !checkForUpdates && gatewayState === 'open') {
+    if (online) {
       void loadPluginAutoUpdate(requestGateway, scope).catch(() => undefined)
     }
-  }, [checkForUpdates, gatewayState, portal, requestGateway, scope])
+  }, [online, requestGateway, scope])
 
-  // Foundations 03.1 / HADESK-624: the redesigned tab row keeps two 32px icon controls — `+`
-  // (Install from Git) and `···` (this menu), grouped into Updates and Local Files so the actions
-  // read as the groups they belong to.
-  if (portal && !checkForUpdates) {
+  const installFromGit = () =>
+    openPluginInstallRequest({
+      profile: scope,
+      repo: '',
+      ...(requestGateway.ownerKey ? { legacyHint: 'agent' as const } : {})
+    })
+
+  // Market puts Install from Git inside More. Other tabs keep their separate button.
+  if (showMenu) {
+    const trigger = market
+      ? ({ size: 'default', variant: 'secondary' } as const)
+      : ({ size: 'icon-sm', variant: 'ghost' } as const)
     const runUpdateAll = async () => {
       if (updateRunning) {
         return
@@ -708,17 +725,11 @@ export function PluginActions({
 
     return (
       <>
-        {install && (
+        {install && !market && (
           <Tip label={d.installModal.installFromGit}>
             <Button
               aria-label={d.installModal.installFromGit}
-              onClick={() =>
-                openPluginInstallRequest({
-                  profile: scope,
-                  repo: '',
-                  ...(requestGateway.ownerKey ? { legacyHint: 'agent' as const } : {})
-                })
-              }
+              onClick={installFromGit}
               size="icon-sm"
               type="button"
               variant="ghost"
@@ -727,15 +738,25 @@ export function PluginActions({
             </Button>
           </Tip>
         )}
-        <DropdownMenu>
+        <DropdownMenu
+          onOpenChange={open => {
+            if (open && market) {
+              marketAction('more')
+            }
+          }}
+        >
           <Tip label={p.pluginOptions}>
             <DropdownMenuTrigger asChild>
-              <Button aria-label={p.pluginOptions} size="icon-sm" type="button" variant="ghost">
+              <Button aria-label={p.pluginOptions} type="button" {...trigger}>
+                {market && t.catalog.market.home.more}
                 <MoreHorizontal className="size-4" />
               </Button>
             </DropdownMenuTrigger>
           </Tip>
           <DropdownMenuContent align="end" className="w-64">
+            {market && install && (
+              <DropdownMenuItem onSelect={installFromGit}>{d.installModal.installFromGit}</DropdownMenuItem>
+            )}
             <DropdownMenuLabel className={sectionClass}>{p.updatesSection}</DropdownMenuLabel>
             {autoForScope && (
               <DropdownMenuItem
@@ -814,17 +835,7 @@ export function PluginActions({
     <>
       <PluginUpdateAllActions checkForUpdates={checkForUpdates} scope={scope} />
       {install && (
-        <Button
-          onClick={() =>
-            openPluginInstallRequest({
-              profile: scope,
-              repo: '',
-              ...(requestGateway.ownerKey ? { legacyHint: 'agent' as const } : {})
-            })
-          }
-          size="xs"
-          variant="textStrong"
-        >
+        <Button onClick={installFromGit} size="xs" variant="textStrong">
           {d.installModal.installFromGit}
         </Button>
       )}
