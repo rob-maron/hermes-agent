@@ -1,3 +1,5 @@
+import nvidiaLogo from '@/assets/market-nvidia.svg'
+
 import { pluginTier } from '../catalog/catalog-curation'
 import type { CatalogEntry, CatalogKind } from '../catalog/catalog-data'
 import type { CatalogSortChoice } from '../catalog/catalog-query'
@@ -46,6 +48,14 @@ export function includesKind(filters: DiscoverFilters, kind: CatalogKind) {
 
 export function includesPublic(filters: DiscoverFilters, kind: CatalogKind) {
   return !filters.sharedBy.length || (kind === 'skills' && filters.sharedBy.includes('community'))
+}
+
+// These publishers' listings carry an illustration. Show the company's own logo instead.
+const PUBLISHER_ART = new Map([['nvidia', nvidiaLogo]])
+
+/** Only a verified listing's author is the company itself, so only that tier can borrow its logo. */
+export function publisherArt(entry: Pick<CatalogEntry, 'author' | 'source'>) {
+  return pluginTier(entry) === 'verified' ? PUBLISHER_ART.get(entry.author.toLowerCase()) : undefined
 }
 
 // The compact row previews the existing Desktop category in published order.

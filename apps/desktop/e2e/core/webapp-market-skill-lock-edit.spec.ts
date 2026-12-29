@@ -56,11 +56,11 @@ function seedLockedLongSkill(hermesHome: string): { skillMdPath: string; usagePa
 }
 
 async function openLoadedMarketSkillDialog(page: Page) {
-  const search = page.getByRole('textbox', { name: 'Search skills' })
+  const search = page.getByRole('textbox', { name: 'What would you like a skill or plugin to help you do?' })
   await expect(search).toBeVisible({ timeout: 30_000 })
   await search.fill(SKILL_NAME)
 
-  const cardButton = page.getByRole('button', { exact: true, name: SKILL_NAME }).first()
+  const cardButton = page.getByRole('button', { exact: true, name: 'Open Path Simulation' })
   await expect(cardButton).toBeVisible({ timeout: 30_000 })
   await cardButton.click()
 

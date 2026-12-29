@@ -65,17 +65,20 @@ export function useMarketResources(profile: ProfileScope, terms?: string[]) {
       ...bestCatalogMatches(
         (tools ?? []).map(t => resource('tool', t.name, toolsetDisplayLabel(t), t.description)),
         terms,
-        1
+        1,
+        'local'
       ),
       ...bestCatalogMatches(
         (servers ?? []).map(s => resource('server', s.name, s.name, s.description ?? '')),
         terms,
-        1
+        1,
+        'local'
       ),
       ...bestCatalogMatches(
         (apps?.connectors ?? []).map(c => resource('connector', c.slug, c.name, c.description)),
         terms,
-        2
+        2,
+        'local'
       )
     ]
   }, [agentProfile, apps, connection, servers, terms, tools])
@@ -94,7 +97,7 @@ export function ResourceCards({ items }: { items: MarketResources }) {
       <h3 className="mt-3 truncate text-[0.9375rem] leading-5 font-semibold">{name}</h3>
       <p className="line-clamp-2 min-h-8 leading-4 text-(--ui-text-secondary)">{description}</p>
       <div className="text-xs text-(--ui-text-secondary)">{copy[type]}</div>
-      <footer className="mt-auto flex min-h-10 items-center justify-end pt-2.5">
+      <footer className="mt-auto flex items-center justify-end">
         <Link
           className="rounded-md bg-(--market-faint) px-3 py-1.5 after:absolute after:inset-0"
           onClick={() => marketAction('search_resource')}

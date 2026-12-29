@@ -243,8 +243,8 @@ async function measureSurface(
 
 /** Every page on the shared page column has one text edge, whether its stage scrolls itself
  *  (Routines, Library), hands its paddings to a scroller that reserves both scrollbar gutters
- *  (Agents, the agent page) or reaches the column through --page-content-max-width (Market,
- *  Connections). */
+ *  (Agents, the agent page) or reaches the column through --page-content-max-width (Connections).
+ *  Hermes Market lines its lists up with its own banner instead. */
 function expectSharedTextEdge(results: SurfaceMeasurement[]) {
   const sharedColumn = [
     'agents',
@@ -255,8 +255,7 @@ function expectSharedTextEdge(results: SurfaceMeasurement[]) {
     'agent-settings-memory',
     'connections-apps',
     'connections-messaging',
-    'library',
-    'market'
+    'library'
   ]
   const anchors = results.filter(m => m.page === 'routines')
   let compared = 0
@@ -517,7 +516,7 @@ test('HADESK-379: shared bleeding borderless cards and one text edge across widt
       },
       { checkBleed: true, hash: '#/artifacts', label: 'library', waitFor: '.library-table-card' },
       {
-        checkBleed: true,
+        checkBleed: false,
         hash: '#/capabilities?tab=plugins',
         label: 'market',
         waitFor: '.catalog-featured-track, .catalog-bento'

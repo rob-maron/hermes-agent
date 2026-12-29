@@ -32,6 +32,8 @@ interface SkillsTabProps {
   /** Every read and write targets this connection/profile pair. */
   profile: ProfileScope
   query: string
+  /** Hermes Market's search, which Your skills matches against its own list. */
+  ownQuery?: string
   onQueryChange?: (value: string) => void
   installedPending?: boolean
   installedError?: unknown
@@ -53,6 +55,7 @@ function ScopedSkillsTab({
   onRefresh,
   profile,
   query,
+  ownQuery = '',
   onQueryChange,
   skills,
   installedPending = false,
@@ -338,7 +341,8 @@ function ScopedSkillsTab({
                         )
                     }
                   ]}
-                  label={t.skills.tabSkills}
+                  label={installedOnly ? t.catalog.market.home.more : t.skills.tabSkills}
+                  labelled={installedOnly}
                   toggle={bulkSwitch}
                 />
               )}
@@ -368,6 +372,7 @@ function ScopedSkillsTab({
             ? (list, owned) => (
                 <YoursDirectory
                   list={list}
+                  query={ownQuery}
                   skills={yourSkills(owned)}
                   toggle={skill => skill.info && toggle(skill.info)}
                 />

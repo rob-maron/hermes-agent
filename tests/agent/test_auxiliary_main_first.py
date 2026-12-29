@@ -276,9 +276,9 @@ class TestResolveVisionMainFirst:
         nous_client.api_key = "jwt-test"
         nous_client.base_url = "https://inference-api.nousresearch.com/v1"
 
-        def fake_try_nous(vision=False):
+        def fake_try_nous(vision=False, *, explicit_model=None):
             seen["vision"] = vision
-            return nous_client, (
+            return nous_client, explicit_model or (
                 "stepfun/step-3.7-flash:free" if vision else "tencent/hy3:free"
             )
 

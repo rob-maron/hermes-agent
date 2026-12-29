@@ -28,6 +28,8 @@ export function MarketConversation({ search, resources }: { search: MarketSearch
     return null
   }
   const last = answer.turns[answer.turns.length - 1]
+  const listings = [...groups.plugins.names, ...groups.skills.names].sort((a, b) => a.order - b.order)
+  const title = last.local ? copy.localSearch : copy.conversation
   function followUp() {
     return (
       <form
@@ -72,9 +74,12 @@ export function MarketConversation({ search, resources }: { search: MarketSearch
       }}
       open={open}
     >
-      <div className="market-prompt grid min-w-0 gap-2 text-sm">
-        <div className="flex items-center justify-between gap-2 font-semibold">
-          {copy.conversation}
+      <div className="market-prompt grid min-w-0 gap-0.5 text-sm">
+        <div className="flex min-w-0 items-center justify-between gap-2 font-semibold">
+          <span className="shrink-0">{title}</span>
+          <span className="min-w-0 flex-1 truncate font-normal text-(--ui-text-secondary)">
+            {pending || last.question}
+          </span>
           <SheetTrigger asChild>
             <Button size="sm" variant="ghost">
               {copy.sidebar}
@@ -82,16 +87,16 @@ export function MarketConversation({ search, resources }: { search: MarketSearch
           </SheetTrigger>
         </div>
         <div className="market-conversation flex min-w-0 flex-col gap-1 rounded-lg border border-(--ui-stroke-secondary) bg-(--market-faint) p-2">
-          <p className="ms-auto max-w-[85%] truncate rounded-md bg-(--market-faint) px-2">{pending || last.question}</p>
-          <div aria-live="polite" className="max-h-20 overflow-y-auto px-1 leading-5 wrap-anywhere">
-            {status ?? last.answer}
+          <div aria-live="polite" className="market-answer overflow-y-auto px-1 leading-5 wrap-anywhere">
+            {!status && last.local === 'blocked' && <p>{copy.blocked}</p>}
+            {status ?? (last.answer || t.catalog.noResults)}
           </div>
           {followUp()}
         </div>
       </div>
       <SheetContent className="flex flex-col gap-0 sm:max-w-[30rem]">
         <SheetHeader className="border-b border-(--ui-stroke-secondary) p-5 pe-14">
-          <SheetTitle>{copy.conversation}</SheetTitle>
+          <SheetTitle>{title}</SheetTitle>
           <SheetDescription>{answer.title}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5 text-sm leading-5 wrap-anywhere" ref={transcript}>
@@ -99,23 +104,21 @@ export function MarketConversation({ search, resources }: { search: MarketSearch
             {answer.turns.map((turn, i) => (
               <div className="space-y-5" key={i}>
                 <p className="ms-auto max-w-[88%] rounded-xl bg-(--chrome-action-hover) p-3">{turn.question}</p>
-                <p>{turn.answer}</p>
+                <p>{turn.answer || t.catalog.noResults}</p>
               </div>
             ))}
             {pending && <p className="text-end">{pending}</p>}
             {status}
           </div>
-          {groups.plugins.names.length + groups.skills.names.length + resources.length > 0 && (
+          {listings.length + resources.length > 0 && (
             <section className="space-y-2 pt-4">
               <h3 className="font-semibold">{copy.resources}</h3>
               <ul className="text-(--ui-text-secondary)">
-                {(['plugins', 'skills'] as const).map(kind =>
-                  groups[kind].names.map((name, index) => (
-                    <li key={kind + index}>
-                      {name} · {t.catalog.market.scopes[kind]}
-                    </li>
-                  ))
-                )}
+                {listings.map(({ name, kind }, index) => (
+                  <li key={kind + index}>
+                    {name} · {t.catalog.market.scopes[kind]}
+                  </li>
+                ))}
                 {resources.map(item => (
                   <li key={item.href}>
                     {item.name} · {copy[item.type]}

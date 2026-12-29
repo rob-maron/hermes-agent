@@ -31,6 +31,8 @@ interface BrowseProps {
   plugins: CatalogEntry[]
   query: string
   scope?: ReactNode
+  /** Skills and Plugins search one kind, so the choice of kind goes away and doesn't count as a filter. */
+  locked: boolean
 }
 
 const listActions = {
@@ -70,7 +72,7 @@ function choices(skills: CatalogEntry[], plugins: CatalogEntry[]) {
 }
 
 export function MarketFilters(props: BrowseProps) {
-  const { filters, change, skills, plugins, scope, query, sources, panel, setPanel } = props
+  const { filters, change, skills, plugins, scope, query, sources, panel, setPanel, locked } = props
   const { t } = useI18n()
   const c = t.catalog
   const home = c.market.home
@@ -94,7 +96,7 @@ export function MarketFilters(props: BrowseProps) {
   // The default shelves preserve feed order. Most starred is an explicit sort for both catalogs.
   const defaultSort = searching ? 'relevance' : 'discover'
   const selected = filters.sort === 'auto' || !sortOptions.has(filters.sort) ? defaultSort : filters.sort
-  const count = filterCount(filters)
+  const count = filterCount(filters) - Number(locked)
   const owners = new Map(sources.map(s => [s.id, s.label]))
   const installations = { any: home.any, installed: c.installed, available: t.assistant.catalogInstall.notInstalled }
 
@@ -190,7 +192,7 @@ export function MarketFilters(props: BrowseProps) {
       className="cursor-pointer rounded-md px-2 py-1 hover:bg-(--market-faint)"
       onClick={() => {
         marketAction('filter_clear')
-        change({ ...initialFilters, sort: filters.sort })
+        change({ ...initialFilters, kind: locked ? filters.kind : 'all', sort: filters.sort })
       }}
       type="button"
     >
@@ -218,23 +220,24 @@ export function MarketFilters(props: BrowseProps) {
         ) : (
           <>
             {head(c.filters)}
-            {group(
-              c.market.scopesLabel,
-              (['all', 'skills', 'plugins'] as const).map(kind =>
-                pick(kind, c.market.scopes[kind], kind === filters.kind, () => {
-                  if (filters.kind !== kind) {
-                    marketAction('filter_kind', 'menu')
-                  }
-                  change({
-                    ...filters,
-                    kind,
-                    sharedBy: kind === 'plugins' ? [] : filters.sharedBy,
-                    plugins: kind === 'skills' ? [] : filters.plugins,
-                    skills: kind === 'plugins' ? [] : filters.skills
+            {!locked &&
+              group(
+                c.market.scopesLabel,
+                (['all', 'skills', 'plugins'] as const).map(kind =>
+                  pick(kind, c.market.scopes[kind], kind === filters.kind, () => {
+                    if (filters.kind !== kind) {
+                      marketAction('filter_kind', 'menu')
+                    }
+                    change({
+                      ...filters,
+                      kind,
+                      sharedBy: kind === 'plugins' ? [] : filters.sharedBy,
+                      plugins: kind === 'skills' ? [] : filters.plugins,
+                      skills: kind === 'plugins' ? [] : filters.skills
+                    })
                   })
-                })
-              )
-            )}
+                )
+              )}
             {list('categories', c.category, categories)}
             {list('tags', c.tags, tags)}
             {group(

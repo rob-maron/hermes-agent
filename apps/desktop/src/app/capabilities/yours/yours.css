@@ -6,10 +6,6 @@
   container-type: inline-size;
 }
 
-.yours-filter-trigger[data-active] {
-  color: var(--portal-text-brand);
-}
-
 .yours-applied-filters {
   margin-top: calc(var(--portal-space-tight) - var(--portal-page-rhythm));
 }

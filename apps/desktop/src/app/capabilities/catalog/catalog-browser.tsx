@@ -42,9 +42,9 @@ import {
   PageStickyTabTrailing,
   usePageStickySecondary
 } from '../../page-search-shell'
-import { useSearchShortcut } from '../market/market-header'
 import { marketAction } from '../market/market-metrics'
 import { InMarket, MarketOverviewContext, useDiscoverResults } from '../market/market-overview'
+import { queryMarket } from '../market/market-task'
 import {
   AgentCapabilityBanner,
   AgentCapabilityMore,
@@ -253,6 +253,7 @@ const catalogRows = memoArgs(
 )
 
 const catalogResults = memoArgs(queryCatalog)
+const marketResults = memoArgs(queryMarket)
 
 const memoCatalogById = memoArgs((visible: CatalogEntry[]) => new Map(visible.map(entry => [entry.id, entry])))
 const memoCatalogCategories = memoArgs((visible: CatalogEntry[]) => catalogCategories(visible))
@@ -341,6 +342,7 @@ function CatalogSortMenu({
   checked,
   entries,
   kind,
+  market,
   onChange,
   query
 }: {
@@ -349,6 +351,8 @@ function CatalogSortMenu({
   checked: CatalogSort
   entries: CatalogEntry[]
   kind: CatalogKind
+  /** Hermes Market names the order on the button. */
+  market: boolean
   onChange: (value: CatalogSortChoice) => void
   query: string
 }) {
@@ -362,21 +366,29 @@ function CatalogSortMenu({
 
   return (
     <DropdownMenu>
-      <Tip label={c.sortBy}>
+      {market ? (
         <DropdownMenuTrigger asChild>
-          <Button
-            aria-label={active ? c.sortedBy(catalogSortLabels(c)[checked]) : c.sortBy}
-            className="catalog-toolbar-icon"
-            data-active={active || undefined}
-            size="icon-sm"
-            type="button"
-            variant="ghost"
-          >
-            <Codicon name="sort-precedence" />
-            {active && <span aria-hidden className="catalog-dot" />}
+          <Button size="sm" variant="secondary">
+            {c.sortedBy(catalogSortLabels(c)[checked])}
           </Button>
         </DropdownMenuTrigger>
-      </Tip>
+      ) : (
+        <Tip label={c.sortBy}>
+          <DropdownMenuTrigger asChild>
+            <Button
+              aria-label={active ? c.sortedBy(catalogSortLabels(c)[checked]) : c.sortBy}
+              className="catalog-toolbar-icon"
+              data-active={active || undefined}
+              size="icon-sm"
+              type="button"
+              variant="ghost"
+            >
+              <Codicon name="sort-precedence" />
+              {active && <span aria-hidden className="catalog-dot" />}
+            </Button>
+          </DropdownMenuTrigger>
+        </Tip>
+      )}
       <DropdownMenuContent align="end">
         <DropdownMenuRadioGroup onValueChange={next => onChange(next as CatalogSortChoice)} value={checked}>
           {options.map(({ value: option, label }) => (
@@ -544,7 +556,6 @@ function CatalogControlRows({
 }: CatalogControlRowsProps) {
   const { t } = useI18n()
   const inMarket = useContext(InMarket)
-  const searchRef = useSearchShortcut(inMarket && kind === 'plugins')
   const { choice, entries: sortEntries, onChange: onSortChange, query: sortQuery, value: sort } = sortState
   const sortControl = catalogSortControlFor(kind, sortEntries, sort, onSortChange, sortQuery)
   const sortActive = choice !== 'auto'
@@ -555,6 +566,7 @@ function CatalogControlRows({
       checked={checkedCatalogSort(catalogSortValues(sortEntries, kind, sortQuery), sort)}
       entries={sortEntries}
       kind={kind}
+      market={inMarket}
       onChange={onSortChange}
       query={sortQuery}
     />
@@ -596,15 +608,18 @@ function CatalogControlRows({
     <>
       {/* HADESK-624: the active tab's management actions (`+`, `···`) end the tab row, above the
           toolbar they act on. A drill-down keeps them in the toolbar's own row instead. */}
-      {!drilldownActive && headerActions ? <PageStickyTabTrailing>{headerActions}</PageStickyTabTrailing> : null}
+      {!inMarket && !drilldownActive && headerActions ? (
+        <PageStickyTabTrailing>{headerActions}</PageStickyTabTrailing>
+      ) : null}
       <PageStickySecondaryControls>
         <CatalogToolbar
           actions={actions}
           categories={categories}
           facets={facets}
-          headerActions={drilldownActive ? headerActions : undefined}
+          headerActions={inMarket || drilldownActive ? headerActions : undefined}
           installedCount={installedCount}
           kind={kind}
+          market={inMarket}
           onCategory={onCategory}
           onClear={onClear}
           onClearSort={() => onSortChange('auto')}
@@ -617,7 +632,6 @@ function CatalogControlRows({
           query={query}
           resultCount={resultCount}
           searchHints={searchHints}
-          searchRef={searchRef}
           sortActive={sortActive}
           sortLabel={sortLabel}
           sortMenu={sortMenu}
@@ -1307,7 +1321,8 @@ function useCatalogListing(
     Boolean(error || installedFailed),
     resetSelection
   )
-  const filtered = overview?.publicRows ?? catalogResults(visible, facets, deferredQuery, isInstalled, kind, sort)
+  const results = useContext(InMarket) ? marketResults : catalogResults
+  const filtered = overview?.publicRows ?? results(visible, facets, deferredQuery, isInstalled, kind, sort)
   const visibleById = memoCatalogById(visible)
   const categories = memoCatalogCategories(visible)
   const sources = memoCatalogSources(visible, kind)
@@ -1540,7 +1555,8 @@ export const CatalogBrowser = memo(function CatalogBrowser(props: CatalogBrowser
   const c = t.catalog
   const redesign = usePortalShell()
   // Keep the tools row during drill-down even when the category hides the header.
-  const twoRow = usesTwoRowLayout(usePageStickySecondary(), drilldownActive)
+  const inMarket = useContext(InMarket)
+  const twoRow = usesTwoRowLayout(usePageStickySecondary() || inMarket, drilldownActive)
   // The redesigned catalog is cards/discovery only, even if classic saved a list preference;
   // classic keeps that stored choice for itself.
   const { cardView, savedCardView } = useCatalogCardView(twoRow)
@@ -1565,7 +1581,6 @@ export const CatalogBrowser = memo(function CatalogBrowser(props: CatalogBrowser
     toggleCategory,
     toggleTag
   } = filters
-  const inMarket = useContext(InMarket)
   const { root, pageScroller } = useCatalogViewport(redesign, onDrilldownChange)
   const listing = useCatalogListing(props, selection, filters, deferredQuery, cardView)
   const { categories, entries, error, filtered, isPending, overview, refetch, selected, sort, visible } = listing

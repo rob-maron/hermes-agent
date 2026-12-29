@@ -24,6 +24,25 @@
   scrollbar-gutter: stable both-edges;
 }
 
+/* A header a page holds above its scroller (`PagePinnedHeader`). It reserves the scroller's gutters,
+   so both columns share their edges. In a very short window the whole page scrolls instead of
+   squeezing the content away. */
+.page-redesigned > .page-pinned {
+  flex: none;
+  overflow: hidden;
+  scrollbar-gutter: stable both-edges;
+}
+
+.page-redesigned:has(> .page-pinned) {
+  overflow-y: auto;
+}
+
+.page-redesigned > .page-pinned + .page-scroll {
+  min-height: 15rem;
+  /* Past its last row, scroll the page itself. */
+  overscroll-behavior: auto;
+}
+
 /* The title block ends in the page's gap to the bar, so the bar does not float in a doubled rhythm. */
 .page-redesigned .page-scroll > .page-header {
   margin-bottom: var(--portal-page-header-gap);
@@ -71,11 +90,8 @@
 /* ── The catalog toolbar (HADESK-624) ──
    One read-only row: the search and the quick filters at the start, the Filters/Sort icon controls
    at the end, every control 32px tall. The active constraints and the contextual updates bar take
-   their own lines under it. Hermes Market's tools bar (PageToolsBar) is its catalog's only row and
-   lays the toolbar out the same way. */
-.page-redesigned
-  :is(.portal-page-sticky-controls-secondary, [data-tools-bar] .portal-page-sticky-controls)
-  .catalog-toolbar {
+   their own lines under it. Hermes Market lays out its own (market.css). */
+.page-redesigned .portal-page-sticky-controls-secondary .catalog-toolbar {
   display: flex;
   width: 100%;
   min-width: 0;
@@ -463,29 +479,6 @@
   :root[data-shell='portal'] .page-redesigned .portal-page-sticky-controls .conn-search {
     min-width: 6.5rem;
     flex: 0 1 11rem;
-  }
-}
-
-/* A tools bar (`PageToolsBar`) has no tabs on its row, so the whole column is its controls' and
-   the first tier waits until they would truly crowd: down to 56rem they keep their labels, the
-   scope select its width and the search box its own. */
-@container page-tab-bar (min-width: 56rem) and (max-width: 68rem) {
-  .page-redesigned [data-tools-bar] .portal-page-sticky-controls .catalog-filter-btn-label,
-  .page-redesigned [data-tools-bar] .portal-page-sticky-controls .plugin-install-action > span {
-    display: inline;
-  }
-
-  .page-redesigned [data-tools-bar] .portal-page-sticky-controls .catalog-filter-btn {
-    padding-inline: 0.75rem;
-  }
-
-  .page-redesigned [data-tools-bar] .portal-page-sticky-controls .capability-header-scope [data-slot='select-trigger'] {
-    max-width: 11rem;
-  }
-
-  .page-redesigned [data-tools-bar] .portal-page-sticky-controls .capability-search-v2 > :first-child {
-    min-width: 8rem;
-    flex: 1 1 14rem;
   }
 }
 

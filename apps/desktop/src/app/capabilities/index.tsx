@@ -5,7 +5,6 @@ import type * as React from 'react'
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 
-import { PageBreadcrumb } from '@/app/redesign/page-breadcrumb'
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
 import type { ProfileScope } from '@/hermes'
@@ -22,7 +21,7 @@ import { usePortalShell } from '@/store/shell-variant'
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { useRouteEnumParam } from '../hooks/use-route-enum-param'
 import { PanelEmpty } from '../overlays/panel'
-import { PageSearchShell, type PageShellTab, PageToolsBar } from '../page-search-shell'
+import { PageSearchShell, type PageShellTab } from '../page-search-shell'
 import { MessagingView } from '../page-views'
 import { SETTINGS_ROUTE } from '../routes'
 import { SettingsOwnerContext, useSettingsOwner } from '../settings/profile-scope'
@@ -31,17 +30,15 @@ import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 import { type CapabilityCount, useConnectorsCount, useMessagingCount, usePluginsCount } from './capability-counts'
 import { syncCatalogArcs } from './catalog/catalog-arc'
 import { prefetchCatalogWhenIdle } from './catalog/catalog-data'
-import { MARKET_TITLE } from './catalog/catalog-drilldown'
 import { CatalogSkeleton } from './catalog/catalog-skeleton'
 import { useMarketSkillsView } from './catalog/skills-view'
 import { ConnectorsTab } from './connectors/connectors-tab'
 import { type ConnectionsCopy, useConnectionsCopy } from './connectors/redesign/connections-copy'
-import { MarketTabs } from './market/market-header'
+import { MarketDirectory } from './market/market-directory'
 import { MarketHome } from './market/market-home'
 import { marketAction, useMarketState } from './market/market-metrics'
 import { useMarketNavigation } from './market/market-navigation'
 import { InMarket } from './market/market-overview'
-import { MarketSkills } from './market/market-skills'
 import { useCapabilitiesPageCopy } from './page-copy'
 import { PluginsTab } from './plugins/plugins-tab'
 import {
@@ -101,13 +98,7 @@ interface CapabilitiesViewProps extends React.ComponentProps<'section'> {
   fixedConnection?: string
 }
 
-function useMarketDirectory(
-  mode: CapabilityMode,
-  surface: CapabilitySurface,
-  market: boolean,
-  standalone: boolean,
-  marketNavigation: ReturnType<typeof useMarketNavigation>
-) {
+function useMarketDirectory(mode: CapabilityMode, surface: CapabilitySurface, market: boolean, standalone: boolean) {
   const { t } = useI18n()
   const copy = market ? t.catalog.market.directory : undefined
   const directory = useMarketSkillsView(mode === 'skills' && surface === 'capabilities' && standalone, copy)
@@ -124,25 +115,7 @@ function useMarketDirectory(
           ? 'plugins'
           : 'discover'
   )
-
-  if (!copy || !directory.header) {
-    return directory
-  }
-  const onHome = () => {
-    marketNavigation('all')
-  }
-  return {
-    ...directory,
-    header: (
-      <div className="skills-directory-trail flex min-w-0 flex-wrap items-center gap-(--portal-space-tight)">
-        <PageBreadcrumb
-          items={[{ label: MARKET_TITLE, onClick: onHome }, { label: t.catalog.market.scopes.skills }]}
-          label={MARKET_TITLE}
-        />
-        <div className="ms-auto inline-flex max-w-full">{directory.header}</div>
-      </div>
-    )
-  }
+  return directory
 }
 
 function useMessagingOwner(profile: ProfileScope) {
@@ -234,7 +207,7 @@ export function CapabilitiesView({
   const [connectorsSubview, setConnectorsSubview] = useState(false)
   // A category page owns the shell's header (HADESK-387); it belongs to the tab it was opened on.
   const [catalogDrilldown, setCatalogDrilldown] = useState(false)
-  const directory = useMarketDirectory(mode, surface, presentation.market, !embedded && !fixedProfile, marketNavigation)
+  const directory = useMarketDirectory(mode, surface, presentation.market, !embedded && !fixedProfile)
 
   // A drill-down belongs to the tab it was opened on; leaving Connectors forgets it.
   useEffect(() => {
@@ -246,9 +219,8 @@ export function CapabilitiesView({
   const scope = useCapabilityScope({ fixedConnection, fixedProfile })
 
   // A scope or directory switch can unmount a drilled catalog, including via a plugin deep link.
-  useEffect(() => {
-    setCatalogDrilldown(false)
-  }, [directory.builtin, mode, scope.key])
+  const closeDrilldown = useCallback(() => setCatalogDrilldown(false), [])
+  useEffect(closeDrilldown, [closeDrilldown, directory.builtin, mode, scope.key])
 
   const pluginsReachable = usePluginsReachable(scope)
 
@@ -256,7 +228,7 @@ export function CapabilitiesView({
 
   // The agent's switches are not on this page: its settings are one inline link in the description
   // (HADESK-336), not a control in either row of the tab header.
-  // Market shows the link on Plugins. Skills renders its own header.
+  // Market shows the link on Plugins.
   const pageCopy = useCapabilitiesPageCopy(mode === 'connectors')
   const agentSettingsHandOff = pageCopy.beforeAgentSettings !== undefined && (
     <>
@@ -294,19 +266,8 @@ export function CapabilitiesView({
   } = capabilitiesHeaderActions(presentation, mode, scope, agentControls)
 
   const tabContent = {
-    // Both previews retain the catalogs' own dialogs and agent routing.
-    all: () => (
-      <MarketHome
-        navigation={marketNavigation}
-        onQueryChange={setQuery}
-        plugins={tabContent.plugins()}
-        pluginsReachable={pluginsReachable}
-        profile={scope.profile}
-        query={query}
-        scope={marketScope}
-        skills={tabContent.skills(true)}
-      />
-    ),
+    // Discover is the market's own overview, not a list.
+    all: () => null,
     // The gateway instance backs ONLY the live `reload.mcp` RPC, and it is the
     // ACTIVE gateway's socket — for a scope pinned to a different backend that
     // (config edits still apply on that backend's next session).
@@ -350,9 +311,8 @@ export function CapabilitiesView({
         />
       ),
     skills: (overview = false) => {
-      const inDirectory = presentation.market && !overview
-      const own = inDirectory && directory.builtin === 'yours'
-      const browser = (
+      const own = presentation.market && !overview && directory.builtin === 'yours'
+      return (
         <SkillsTab
           agentControls={presentation.market ? own && !scope.resolving : agentControls}
           agentLayout={presentation.agentLayout || own}
@@ -364,16 +324,12 @@ export function CapabilitiesView({
           onDrilldownChange={setCatalogDrilldown}
           onQueryChange={own ? undefined : setQuery}
           onRefresh={() => void refreshCapabilities()}
+          ownQuery={query}
           profile={scope.profile}
           query={own ? '' : query}
           skills={skills ?? []}
         />
       )
-      return inDirectory ? (
-        <MarketSkills drilldown={catalogDrilldown} own={own} scope={marketScope}>
-          {browser}
-        </MarketSkills>
-      ) : browser
     },
     toolsets: () =>
       presentation.agentLayout ? (
@@ -412,7 +368,6 @@ export function CapabilitiesView({
     connectorsLabel: redesignedInventory ? connCopy.page.appsTab : undefined,
     description: pageDescription,
     fixedMode,
-    handOff: agentSettingsHandOff,
     mode,
     modes,
     presentation,
@@ -422,11 +377,39 @@ export function CapabilitiesView({
   })
 
   const marketPlugins = presentation.market && mode === 'plugins'
-  const content = (
-    <InMarket.Provider value={presentation.market}>
-      {!(catalogDrilldown && !directory.plugin && directory.builtin === 'discover') && directory.header}
-      {directory.plugin ?? tabContent[mode]()}
-    </InMarket.Provider>
+  const list = directory.plugin ?? tabContent[mode]()
+  const content = presentation.market ? (
+    <MarketHome
+      navigation={marketNavigation}
+      onOverview={closeDrilldown}
+      onQueryChange={setQuery}
+      // Both previews retain the catalogs' own dialogs and agent routing.
+      plugins={tabContent.plugins()}
+      pluginsReachable={pluginsReachable}
+      profile={scope.profile}
+      query={query}
+      scope={marketScope}
+      skills={tabContent.skills(true)}
+      tab={mode === 'plugins' || mode === 'skills' ? mode : 'all'}
+      view={directory.plugin ? 'contributed' : directory.builtin}
+    >
+      <MarketDirectory
+        contributed={Boolean(directory.plugin)}
+        drilldown={catalogDrilldown}
+        handOff={agentSettingsHandOff}
+        kind={mode === 'plugins' ? 'plugins' : 'skills'}
+        scope={marketScope}
+        switcher={directory.header}
+        view={directory.builtin}
+      >
+        {list}
+      </MarketDirectory>
+    </MarketHome>
+  ) : (
+    <>
+      {directory.header}
+      {list}
+    </>
   )
   const shellProps: React.ComponentProps<typeof PageSearchShell> & {
     'data-capabilities-v2'?: true
@@ -438,9 +421,10 @@ export function CapabilitiesView({
     'data-market-plugins': marketPlugins || undefined,
     hideHeader: meta.hideHeader,
     onTabChange: id => setMode(id as CapabilityMode),
-    pageActions: marketPlugins ? <MarketTabs onScopeChange={marketNavigation} scope="plugins" /> : pageHeaderActions,
+    pageActions: pageHeaderActions,
     pageDescription: meta.pageDescription,
     pageTitle: meta.pageTitle,
+    pinnedHeader: presentation.market,
     // Every tab renders the shared CapabilitySearch beside its own results.
     searchHidden: true,
     searchTrailingAction: directory.plugin ? undefined : searchTrailingAction,
@@ -456,13 +440,7 @@ export function CapabilitiesView({
           pending={pending}
           skeleton={capabilitiesSkeleton(presentation, query, setQuery)}
         >
-          {marketPlugins ? (
-            <PageToolsBar action={marketScope} hidden={catalogDrilldown} title={t.catalog.market.scopes.plugins}>
-              {content}
-            </PageToolsBar>
-          ) : (
-            content
-          )}
+          <InMarket.Provider value={presentation.market}>{content}</InMarket.Provider>
         </CapabilityLoadGate>
       </CapabilitiesBody>
     )
@@ -716,8 +694,6 @@ interface CapabilitiesShellMetaInput {
   connectorsLabel?: string
   description?: React.ReactNode
   fixedMode?: CapabilityMode
-  /** The sentence that sends one agent's switches to its settings, where this page has none. */
-  handOff?: React.ReactNode
   mode: CapabilityMode
   modes: readonly CapabilityMode[]
   presentation: CapabilitiesPresentation
@@ -736,7 +712,6 @@ function capabilitiesShellMeta({
   connectorsLabel,
   description,
   fixedMode,
-  handOff,
   mode,
   modes,
   presentation,
@@ -745,15 +720,8 @@ function capabilitiesShellMeta({
   toolsets
 }: CapabilitiesShellMetaInput): CapabilitiesShellMeta {
   if (presentation.market) {
-    // Discover, category pages and the Skills directory render their own heading.
-    const ownHeader = catalogDrilldown || mode === 'skills' || mode === 'all'
-
-    return {
-      hideHeader: ownHeader,
-      pageDescription: ownHeader ? undefined : handOff,
-      pageTitle: ownHeader ? undefined : t.catalog.market.scopes.plugins,
-      tabs: []
-    }
+    // The market pins its own header above every tab.
+    return { hideHeader: true, tabs: [] }
   }
 
   const tabs =
@@ -824,9 +792,8 @@ function capabilitiesHeaderActions(
       </div>
     ) : undefined
 
-  // Hermes Market has no tab row for a second row to sit under: its catalog views place the tools
-  // bar themselves, with the scope at its end, and the list of the agent's own skills names the
-  // agent in its own header.
+  // Hermes Market has no tab row for a second row to sit under. Each list names its agent beside
+  // its own title.
   if (presentation.market) {
     return { market: scopeEl }
   }

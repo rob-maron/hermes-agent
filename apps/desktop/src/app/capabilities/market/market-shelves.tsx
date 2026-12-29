@@ -40,7 +40,8 @@ export function MarketShelves({ kind, parts, onShowAll }: ShelvesProps) {
       <MarketSection
         {...shared}
         entries={rows}
-        key={query}
+        // A narrow window scrolls the cards sideways, and would stay on a card that others come in front of.
+        key={`${query} ${rows[0].id}`}
         link={skills ? copy.seeSkills : undefined}
         note={results ? c.results(rows.length) : c.market.skillsInfo}
         onShowAll={() => onShowAll(kind)}

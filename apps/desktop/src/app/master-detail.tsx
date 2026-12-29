@@ -352,26 +352,36 @@ export interface ListStripMenuToggle {
 export function ListStripMenu({
   items = [],
   label,
+  labelled = false,
   toggle
 }: {
   items?: ListStripMenuItem[]
   label: string
+  /** Show the label beside the icon. */
+  labelled?: boolean
   toggle?: ListStripMenuToggle
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          aria-label={label}
-          className={cn(
-            ICON_BUTTON,
-            'data-[state=open]:bg-(--ui-control-active-background) data-[state=open]:text-foreground'
-          )}
-          size="icon"
-          variant="ghost"
-        >
-          <Codicon name="kebab-vertical" size="0.8125rem" />
-        </Button>
+        {labelled ? (
+          <Button size="default" variant="secondary">
+            {label}
+            <Codicon name="ellipsis" />
+          </Button>
+        ) : (
+          <Button
+            aria-label={label}
+            className={cn(
+              ICON_BUTTON,
+              'data-[state=open]:bg-(--ui-control-active-background) data-[state=open]:text-foreground'
+            )}
+            size="icon"
+            variant="ghost"
+          >
+            <Codicon name="kebab-vertical" size="0.8125rem" />
+          </Button>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44" sideOffset={6}>
         {toggle && (

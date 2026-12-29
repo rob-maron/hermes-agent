@@ -30,6 +30,7 @@ export const arMarket: MarketTranslations = {
     any: 'الكل',
     tier: 'فئة الإضافة',
     source: 'مصدر المهارة',
+    localSearch: 'بحث محلي في الكتالوج',
     conversation: 'البحث في السوق',
     sidebar: 'فتح في الشريط الجانبي',
     followUp: 'اطرح سؤالًا آخر…',
@@ -38,6 +39,7 @@ export const arMarket: MarketTranslations = {
     thinking: 'جارٍ البحث في الفهرس…',
     blocked: 'تمنع سياسة مؤسستك استخدام هذا النموذج. يمكنك البحث محليًا.',
     failed: 'البحث الذكي غير متاح. لا يزال البحث المحلي يعمل.',
+    assetTool: (medium, name) => `جرّب ${name} لإنشاء محتوى ${medium}.`,
     resultsFor: title => `نتائج البحث عن «${title}»`,
     viewSkill: 'عرض المهارة',
     viewPlugin: 'عرض الإضافة',
@@ -56,8 +58,17 @@ export const arMarket: MarketTranslations = {
   },
   scopes: { all: 'الكل', plugins: 'الإضافات', skills: 'المهارات' },
   scopesLabel: 'عرض',
-  search: 'البحث في الإضافات والمهارات',
   openSearch: 'بحث',
+  types: { skill: 'مهارة', plugin: 'إضافة' },
+  by: name => `بواسطة ${name}`,
+  examples: {
+    email: 'ابحث عن رسائل البريد التي تحتاج إلى رد',
+    test: 'اعرف سبب فشل أحد الاختبارات',
+    sources: 'ابحث عن مصادر تدعم معلومة',
+    notes: 'نظّم ملاحظاتي في Obsidian',
+    chat: 'ابحث عن شيء من محادثة سابقة',
+    model: 'أنشئ نموذجًا ثلاثي الأبعاد في Blender'
+  },
   skillsInfo: 'مهام قابلة للتكرار تمت مشاركتها معك أو نشرها من قِبل مجتمع Hermes.',
   community: 'مهارات المجتمع',
   communityInfo: 'مهارات مفتوحة ورائجة ينشرها مجتمع Hermes.',
@@ -68,11 +79,9 @@ export const arMarket: MarketTranslations = {
     yoursSubtitle: 'مهارات هذا الوكيل. شغّل كل مهارة أو أوقفها من هنا.'
   },
   yours: {
-    search: 'ابحث في مهاراتك',
     originLabel: 'التصفية حسب مصدر المهارة',
     own: 'مهاراتك',
     all: 'الكل',
-    allCategories: 'كل الفئات',
     removeFilter: filter => `إزالة عامل التصفية: ${filter}`,
     clearAll: 'مسح الكل',
     allSkills: 'كل المهارات',
@@ -86,13 +95,11 @@ export const arMarket: MarketTranslations = {
     open: name => `فتح ${name}`
   },
   categories: {
-    title: 'الفئات',
     find: 'ابحث عن فئة…',
     noMatches: 'لا توجد فئات مطابقة',
     selected: count => `المحدَّد: ${count}`,
     selectSome: 'اختر فئة واحدة أو أكثر',
     show: count => `عرض ${skills(count)}`,
-    clear: 'مسح',
-    more: (first, more) => `${first} +${more}`
+    clear: 'مسح'
   }
 }

@@ -1,6 +1,6 @@
 import './page-search-shell.css'
 
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { SearchField } from '@/components/ui/search-field'
@@ -112,45 +112,31 @@ export function usePageStickySecondary(): boolean {
   return useContext(PageStickyControlsContext)?.secondaryEnabled ?? false
 }
 
-/** Pages without a tab row share one sticky slot for primary and secondary controls.
- * Hiding the bar restores inline controls without remounting the page. */
-export function PageToolsBar({
-  action,
+/** The slot above the scroller, `undefined` where the shell has none. */
+const PagePinnedContext = createContext<HTMLElement | null | undefined>(undefined)
+
+function PagePinnedScope({
   children,
-  hidden = false,
-  title
+  pinned,
+  slot
 }: {
-  action?: ReactNode
   children: ReactNode
-  hidden?: boolean
-  title?: ReactNode
+  pinned: boolean
+  slot: HTMLElement | null
 }) {
-  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null)
-  const [slot, setSlot] = useState<HTMLElement | null>(null)
-  const [trailing, setTrailing] = useState<HTMLElement | null>(null)
-  const scroller = useMemo(() => sentinel?.closest<HTMLElement>('[data-slot="page-scroll"]') ?? null, [sentinel])
-  const pinned = usePageStickyTitle(scroller, sentinel)
+  return <PagePinnedContext.Provider value={pinned ? slot : undefined}>{children}</PagePinnedContext.Provider>
+}
 
-  const controls = useMemo<PageStickyControlsSlot | null>(
-    () => (hidden ? null : { node: slot, secondary: slot, secondaryEnabled: true, tabTrailing: trailing }),
-    [hidden, slot, trailing]
-  )
+/** A page's own header, held above the scroller so only the content under it moves. Needs a shell with
+ *  `pinnedHeader`. Elsewhere it renders in place. */
+export function PagePinnedHeader({ children }: { children: ReactNode }) {
+  const slot = useContext(PagePinnedContext)
 
-  return (
-    <PageStickyControlsContext.Provider value={controls}>
-      {!hidden && (
-        <>
-          <PageHeaderSentinel ref={setSentinel} />
-          <PageStickyBar data-tools-bar="" showTitle={pinned} title={title}>
-            <div className="page-sticky-slot" ref={setSlot} />
-            {action}
-            <div className="page-sticky-tab-actions" data-slot="page-sticky-row-tab-trailing" ref={setTrailing} />
-          </PageStickyBar>
-        </>
-      )}
-      {children}
-    </PageStickyControlsContext.Provider>
-  )
+  if (slot === undefined) {
+    return <>{children}</>
+  }
+
+  return slot ? createPortal(children, slot) : null
 }
 
 // Tabs are data, not nodes: the shell owns their presentation so every page
@@ -169,6 +155,8 @@ interface PageSearchShellProps extends React.ComponentProps<'section'> {
   pageTitle?: string
   /** A drill-down surface draws its own header (back link and title); the shell omits its own. */
   hideHeader?: boolean
+  /** Mounts the slot `PagePinnedHeader` fills. Only the redesigned single-scroller has one. */
+  pinnedHeader?: boolean
   /** Embedded inside a parent page tab: omit page title/description but keep search & trailing actions. */
   headerless?: boolean
   pageDescription?: ReactNode
@@ -339,6 +327,7 @@ export function PageSearchShell({
   className,
   pageTitle,
   hideHeader = false,
+  pinnedHeader = false,
   headerless = false,
   pageDescription,
   pageActions,
@@ -410,6 +399,7 @@ export function PageSearchShell({
   const [stickySlot, setStickySlot] = useState<HTMLElement | null>(null)
   const [secondarySlot, setSecondarySlot] = useState<HTMLElement | null>(null)
   const [tabTrailingSlot, setTabTrailingSlot] = useState<HTMLElement | null>(null)
+  const [pinnedSlot, setPinnedSlot] = useState<HTMLElement | null>(null)
 
   // `/` focuses the sticky bar's search field unless typing in an input or a modal/menu is open.
   useEffect(() => {
@@ -466,6 +456,7 @@ export function PageSearchShell({
         draggable titlebar strip that is `calc()`'d around the icon clusters
         (see app-shell.tsx), so window dragging still works here.
       */}
+      {singleScroll && pinnedHeader && <div className="page-pinned" data-slot="page-pinned" ref={setPinnedSlot} />}
       {singleScroll ? (
         <div className="page-scroll" data-slot="page-scroll" ref={setScrollNode}>
           <ShellHeader
@@ -506,7 +497,9 @@ export function PageSearchShell({
           <PageStickyControlsContext.Provider
             value={stickyControlsValue(showStickyBar, stickySlot, showSecondary, secondarySlot, tabTrailingSlot)}
           >
-            <div className="page-search-body">{children}</div>
+            <PagePinnedScope pinned={pinnedHeader} slot={pinnedSlot}>
+              <div className="page-search-body">{children}</div>
+            </PagePinnedScope>
           </PageStickyControlsContext.Provider>
         </div>
       ) : (

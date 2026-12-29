@@ -120,6 +120,9 @@ describe('the Your skills listing', () => {
       'Arxiv'
     ])
     expect(names(filterYourSkills(list, { ...NO_YOUR_FILTERS, query: 'note taking' }))).toEqual(['Notebook'])
+    expect(names(filterYourSkills(list, { ...NO_YOUR_FILTERS, query: 'Help me with taking notes' }))).toEqual([
+      'Notebook'
+    ])
   })
 
   it('offers Most used only once the agent has used a skill, and lists by name until then', () => {

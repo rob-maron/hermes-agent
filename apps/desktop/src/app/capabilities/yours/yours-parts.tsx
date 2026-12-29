@@ -12,39 +12,17 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { Kbd } from '@/components/ui/kbd'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RowButton } from '@/components/ui/row-button'
 import { SearchField } from '@/components/ui/search-field'
 import { useI18n } from '@/i18n'
-import { ChevronDown } from '@/lib/icons'
 
 import type { SkillCategory } from '../catalog/skills-category-groups'
-import { useSearchShortcut } from '../market/market-header'
 
-import type { yourCategoryGroups, YourSort } from './your-skill'
+import { type originCounts, YOUR_ORIGINS, type yourCategoryGroups, type YourFilters, type YourSort } from './your-skill'
+import { useOriginLabels } from './yours-card'
 
 type CategoryGroups = ReturnType<typeof yourCategoryGroups>
-
-export function YoursSearch({ onChange, value }: { onChange: (query: string) => void; value: string }) {
-  const { t } = useI18n()
-  const input = useSearchShortcut()
-  const label = t.catalog.market.yours.search
-
-  return (
-    <SearchField
-      aria-label={label}
-      containerClassName="min-w-56 flex-1"
-      escapeClears
-      inputRef={input}
-      onChange={onChange}
-      placeholder={label}
-      trailingAction={value ? undefined : <Kbd>/</Kbd>}
-      value={value}
-      variant="box"
-    />
-  )
-}
 
 export function YoursSortMenu({
   offered,
@@ -61,9 +39,8 @@ export function YoursSortMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="sm" variant="ghost">
+        <Button size="sm" variant="secondary">
           {copy.sort(copy.sorts[value])}
-          <ChevronDown />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -86,24 +63,31 @@ export function chosenCategories(groups: CategoryGroups, chosen: string[]) {
   return groups.flatMap(group => group.categories).filter(category => isChosen(category, chosen))
 }
 
-export function YoursCategoryFilter({
-  chosen,
+/** What Your skills can be narrowed by: where a skill came from, and its categories. */
+export function YoursFilters({
+  filters,
   groups,
   onChange,
+  origins,
   resultCount
 }: {
-  chosen: string[]
+  filters: YourFilters
   groups: CategoryGroups
-  onChange: (categories: string[]) => void
+  onChange: (patch: Partial<YourFilters>) => void
+  origins: ReturnType<typeof originCounts>
   resultCount: number
 }) {
   const { t } = useI18n()
-  const copy = t.catalog.market.categories
+  const c = t.catalog
+  const copy = c.market.categories
+  const labels = useOriginLabels()
   const [open, setOpen] = useState(false)
   const [find, setFind] = useState('')
+  const { categories: chosen, origin } = filters
   const needle = find.trim().toLowerCase()
   const selected = chosenCategories(groups, chosen)
-  const first = selected[0]
+  const active = selected.length + Number(origin !== 'all')
+  const held = YOUR_ORIGINS.filter(id => origins[id] > 0 || id === origin)
 
   const shown = groups
     .map(group => ({
@@ -113,11 +97,11 @@ export function YoursCategoryFilter({
     .filter(group => group.categories.length)
 
   const toggle = (category: SkillCategory) =>
-    onChange(
-      isChosen(category, chosen)
+    onChange({
+      categories: isChosen(category, chosen)
         ? chosen.filter(value => !category.values.includes(value))
         : [...chosen, ...category.values.filter(value => !chosen.includes(value))]
-    )
+    })
 
   return (
     <Popover
@@ -128,25 +112,35 @@ export function YoursCategoryFilter({
       open={open}
     >
       <PopoverTrigger asChild>
-        <Button className="yours-filter-trigger" data-active={chosen.length > 0 || undefined} variant="outline">
-          {first === undefined
-            ? t.catalog.market.yours.allCategories
-            : selected.length > 1
-              ? copy.more(first.label, selected.length - 1)
-              : first.label}
-          <ChevronDown />
+        <Button size="sm" variant="secondary">
+          {active > 0 ? c.filtersActive(active) : c.filters}
         </Button>
       </PopoverTrigger>
       {/* The popover's field and buttons are the page's own controls, so it takes the page's paint. */}
       <PopoverContent align="end" className="grid w-72 gap-(--portal-space-tight) p-(--portal-space-compact)" data-page-surface="" variant="menu">
         <header className="flex items-center justify-between gap-(--portal-space-tight)">
-          <span className="yours-category-title">{copy.title}</span>
-          {chosen.length > 0 && (
-            <Button onClick={() => onChange([])} size="inline" variant="link">
+          <span className="yours-category-title">{c.filters}</span>
+          {active > 0 && (
+            <Button onClick={() => onChange({ categories: [], origin: 'all' })} size="inline" variant="link">
               {copy.clear}
             </Button>
           )}
         </header>
+        {held.length > 1 && (
+          <div aria-label={c.market.yours.originLabel} className="flex flex-wrap gap-1.5" role="group">
+            {(['all', ...held] as const).map(id => (
+              <Button
+                aria-pressed={origin === id}
+                key={id}
+                onClick={() => onChange({ origin: id })}
+                size="xs"
+                variant={origin === id ? 'default' : 'outline'}
+              >
+                {id === 'all' ? c.market.yours.all : `${labels[id]} ${origins[id]}`}
+              </Button>
+            ))}
+          </div>
+        )}
         <SearchField aria-label={copy.find} onChange={setFind} placeholder={copy.find} value={find} variant="box" />
         <div className="grid max-h-68 gap-0.5 overflow-y-auto">
           {shown.length === 0 && <p className="yours-category-hint p-(--portal-space-compact) text-center">{copy.noMatches}</p>}

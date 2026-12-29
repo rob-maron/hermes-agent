@@ -198,29 +198,75 @@ export function catalogRelevanceTier(entry: CatalogEntry, query: string): number
   return phrase ? relevanceRank(entry, phrase, phrase.split(' ')) : TIER_EXACT
 }
 
-/** Match alternative phrases in one pass. Use the best catalog tier for each entry
- *  and keep feed order for ties, retaining at most a shortlist per tier. */
-export function bestCatalogMatches<T extends Searchable>(entries: T[], terms: string[], limit: number): T[] {
-  const queries = terms.map(searchText).filter(Boolean).map(phrase => ({ phrase, tokens: phrase.split(' ') }))
-  const tiers: T[][] = Array.from({ length: TIER_NONE }, () => [])
+// Conversational queries are complete words. Keep prefix/substring matching for
+// the normal catalog input, where the user may still be typing.
+export function wholeTerm(token: string) {
+  const literal = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const unspaced = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(token)
+  const boundary = unspaced ? null : new RegExp('(?<![\\p{L}\\p{M}\\p{N}])' + literal + '(?![\\p{L}\\p{M}\\p{N}])', 'u')
+  return (text: string) => text.includes(token) && (!boundary || boundary.test(text))
+}
+
+/** Keep feed order for equal ranks and reserve at most one slot per name per tier. */
+export function bestCatalogMatches<T extends Searchable & { description: string }>(
+  entries: T[],
+  terms: string[],
+  limit: number,
+  scope: 'public' | 'local' | 'names' = 'public'
+): T[] {
+  const queries = terms
+    .map(searchText)
+    .filter(Boolean)
+    .map(phrase => {
+      const tokens = phrase.split(' ')
+      const words = tokens.map(wholeTerm)
+      const matches = (text: string) => words.every(word => word(text))
+      const specific = tokens.length > 1 && scope === 'local' ? wholeTerm(phrase) : null
+      return { phrase, matches, specific }
+    })
+  const tiers = Array.from({ length: TIER_NONE }, () => new Map<string, T>())
   for (const entry of entries) {
     let best = TIER_NONE
-    for (const { phrase, tokens } of queries) {
-      if (groupMatches(entry.search, phrase, tokens)) {
-        best = Math.min(best, relevanceRank(entry, phrase, tokens))
-        if (best === TIER_EXACT) {
-          break
+    for (const { phrase, matches, specific } of queries) {
+      const name = entry.searchNames[0]
+      if (scope === 'public' && !matches(entry.search)) {
+        continue
+      }
+      if (name === phrase) {
+        best = TIER_EXACT
+        break
+      }
+      if (matches(name)) {
+        const priority = scope === 'names' ? name.includes(phrase) : name.startsWith(phrase)
+        best = Math.min(best, priority ? TIER_PREFIX : TIER_NAME)
+      } else if (scope === 'public') {
+        if (entry.searchNames.some(matches) || matches(entry.searchMetadata)) {
+          best = Math.min(best, TIER_METADATA)
+        } else if (matches(searchText(entry.description))) {
+          best = Math.min(best, TIER_DESCRIPTION)
         }
+      } else if (specific && specific(searchText(entry.description))) {
+        // Private cards bypass the model. A lone word in prose or an author ID is too weak.
+        best = Math.min(best, TIER_DESCRIPTION)
       }
     }
-    if (best !== TIER_NONE && tiers[best].length < limit) {
-      tiers[best].push(entry)
+    if (best !== TIER_NONE && (scope === 'names' || tiers[best].size < limit)) {
+      const key = entry.searchNames[0]
+      if (!tiers[best].has(key)) {
+        tiers[best].set(key, entry)
+      }
     }
-    if (tiers[TIER_EXACT].length === limit) {
+    if (tiers[TIER_EXACT].size === limit) {
       break
     }
   }
-  return tiers.flat().slice(0, limit)
+  return tiers
+    .flatMap(tier => {
+      const rows = [...tier.values()]
+      // Prefer a concise task name to a listing that mentions many unrelated tasks.
+      return scope === 'names' ? rows.sort((a, b) => a.searchNames[0].length - b.searchNames[0].length) : rows
+    })
+    .slice(0, limit)
 }
 
 /** Stable relevance order for a non-empty query. Within a tier the caller's sort order stays;

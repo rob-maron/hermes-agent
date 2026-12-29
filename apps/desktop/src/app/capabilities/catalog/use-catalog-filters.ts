@@ -1,4 +1,6 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef } from 'react'
+
+import { useListChoices } from '../market/market-list'
 
 import type { CatalogKind } from './catalog-data'
 import { type CatalogFacets, type CatalogSortChoice, EMPTY_FACETS } from './catalog-query'
@@ -11,15 +13,17 @@ const toggled = (list: string[], value: string) =>
 /** Rail state for one catalog. `onChange` runs after every change so the
  *  browser can drop paging and selection that no longer apply. */
 export function useCatalogFilters(_kind: CatalogKind, onChange: () => void) {
-  const [facets, setFacets] = useState(EMPTY_FACETS)
-  const [sort, setSortState] = useState<CatalogSortChoice>('auto')
+  const [{ facets, sort }, setChoices] = useListChoices()
   const onChangeRef = useRef(onChange)
   onChangeRef.current = onChange
 
-  const update = useCallback((next: (current: CatalogFacets) => CatalogFacets) => {
-    setFacets(next)
-    onChangeRef.current()
-  }, [])
+  const update = useCallback(
+    (next: (current: CatalogFacets) => CatalogFacets) => {
+      setChoices(current => ({ ...current, facets: next(current.facets) }))
+      onChangeRef.current()
+    },
+    [setChoices]
+  )
 
   const toggleFacet = useCallback(
     (facet: ListFacet, value: string | null) =>
@@ -27,14 +31,19 @@ export function useCatalogFilters(_kind: CatalogKind, onChange: () => void) {
     [update]
   )
 
-  const setSort = useCallback((value: CatalogSortChoice) => {
-    setSortState(value)
-    onChangeRef.current()
-  }, [])
-
   // Quiet: same state change without the caller's onChange. Clearing a search returns to the
   // browse default without dropping the Classic selection or its open detail pane.
-  const setSortQuiet = useCallback((value: CatalogSortChoice) => setSortState(value), [])
+  const setSortQuiet = useCallback(
+    (sort: CatalogSortChoice) => setChoices(current => (current.sort === sort ? current : { ...current, sort })),
+    [setChoices]
+  )
+  const setSort = useCallback(
+    (value: CatalogSortChoice) => {
+      setSortQuiet(value)
+      onChangeRef.current()
+    },
+    [setSortQuiet]
+  )
 
   const toggleSource = useCallback((value: string | null) => toggleFacet('sources', value), [toggleFacet])
   // A category row may fold several raw feed keys (case/slug duplicates); it

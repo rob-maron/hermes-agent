@@ -103,9 +103,17 @@ test('compact Engineer header puts Menu on the left and /kanban exposes navigati
       await page.mouse.click(width - 8, 200)
       await expect(page.locator('html')).not.toHaveAttribute('data-portal-sheet', /.+/)
 
-      // Workspace page with PageStickyBar (/capabilities): no duplicate toggle.
+      // Hermes Market holds its own header above the list and has no PageStickyBar either.
       await page.evaluate(() => {
-        window.location.hash = '#/capabilities'
+        window.location.hash = '#/capabilities?tab=plugins'
+      })
+      await expect(page.locator('[data-slot="page-pinned"]')).toBeVisible({ timeout: 30_000 })
+      await expect(page.locator('[data-slot="portal-workspace-page-nav-toggle"]')).toBeVisible()
+      await expect(page.locator('[data-slot="page-nav-toggle"]')).toHaveCount(0)
+
+      // Workspace page with PageStickyBar (/artifacts): no duplicate toggle.
+      await page.evaluate(() => {
+        window.location.hash = '#/artifacts'
       })
       await expect(page.locator('[data-slot="page-nav-toggle"]')).toBeVisible({ timeout: 30_000 })
       await expect(page.locator('[data-slot="portal-workspace-page-nav-toggle"]')).toHaveCount(0)

@@ -11,7 +11,8 @@ const GUIDANCE = {
   usageStatsOffer: 'cleared'
 } as const
 
-const PAGES = ['Connections', 'Hermes Market', 'Library'] as const
+// Hermes Market pins its own header and has no tab bar.
+const PAGES = ['Connections', 'Library'] as const
 const VIEWPORT = { height: 1000, width: 1600 }
 
 type Scrollbars = 'classic' | 'overlay'

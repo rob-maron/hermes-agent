@@ -1,5 +1,5 @@
 import { useStore } from '@nanostores/react'
-import { createElement, memo, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
+import { createElement, memo, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 
 import { settingsOwnerElsewhere } from '@/app/settings/profile-scope'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -69,6 +69,7 @@ import { CatalogBrowser } from '../catalog/catalog-browser'
 import { type CatalogEntry, parseCatalog } from '../catalog/catalog-data'
 import { CatalogSwitch } from '../catalog/catalog-switch'
 import { marketAction } from '../market/market-metrics'
+import { InMarket } from '../market/market-overview'
 
 import { DesktopHalfMismatchNotice, DesktopHalfRefusalNotice } from './desktop-half-mismatch'
 import { useDesktopPluginToggle } from './desktop-toggle'
@@ -896,6 +897,7 @@ export const PluginsTab = memo(function PluginsTab({
   const { t } = useI18n()
   const owner = useSettingsOwner()
   const redesigned = useStore($capabilitiesManagedPerAgent)
+  const inMarket = useContext(InMarket)
   const p = t.skills.plugins
   const requestGateway = useSettingsGatewayRequest()
   const toggleDesktopPlugin = useDesktopPluginToggle()
@@ -1367,11 +1369,12 @@ export const PluginsTab = memo(function PluginsTab({
       <PluginActions
         checkForUpdates={installedOnly}
         install={!installedOnly || settingsOwnerElsewhere(owner)}
+        market={inMarket}
         pendingUpdates={pendingUpdateCount}
         profile={profile}
       />
     ),
-    [installedOnly, owner, pendingUpdateCount, profile]
+    [inMarket, installedOnly, owner, pendingUpdateCount, profile]
   )
 
   const pendingRestartNames = useMemo(() => {

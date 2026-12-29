@@ -41,6 +41,7 @@ from agent.errors import InvalidProviderResponseError
 from agent.opencode_affinity import layer_caller_headers
 from agent.auxiliary_fallback_recovery import reapply_repairs
 from agent.auxiliary_managed_local import _is_managed_local_endpoint
+from agent.auxiliary_nous_models import nous_text_default, within_nous_policy
 from agent.auxiliary_reasoning_floor import remember_reasoning_floor, with_reasoning_floor
 from agent.auxiliary_profile_gates import (
     PROFILE_REASONING_KEYS, contains_profile_reasoning_fields, profile_forwards_max_tokens, resolve_aux_extra_body_reasoning,
@@ -769,14 +770,12 @@ def _fast_model_from_catalog(provider_id: str) -> str:
     except Exception:
         logger.debug("Fast-model catalog lookup failed for %s", provider_id, exc_info=True)
         return ""
-    ids = sorted((str(m) for m in catalog), key=_model_recency_key, reverse=True)
-    if is_nous:
-        # Narrow catalog ids by org policy, as the pickers do.
-        try:
-            from hermes_cli.models_pricing import nous_policy_allowed_ids, restrict_to_nous_policy
-            ids = restrict_to_nous_policy(ids, nous_policy_allowed_ids())
-        except Exception:
-            logger.debug("Nous policy filter unavailable", exc_info=True)
+    ids = [str(mid) for mid, row in catalog.items() if not row.get("generation")]
+    return _fast_model_from_ids(within_nous_policy(ids) if is_nous else ids)
+
+
+def _fast_model_from_ids(ids: list[str]) -> str:
+    ids = sorted(ids, key=_model_recency_key, reverse=True)
     for family in _FAST_MODEL_FAMILIES:
         for model_id in ids:
             lowered = model_id.lower()
@@ -811,14 +810,8 @@ def _get_aux_model_for_provider(provider_id: str, *, prefer_fast: bool = False) 
         picked = _API_KEY_PROVIDER_AUX_MODELS_FALLBACK.get(provider_id, "")
     # Rungs 2-4 are policy-blind; a blocked pick is refused at request time, so drop it and
     # let the caller keep the main model.
-    if picked and provider_id.strip().lower() == "nous":
-        try:
-            from hermes_cli.models_pricing import nous_policy_allowed_ids, restrict_to_nous_policy
-            allowed = nous_policy_allowed_ids()
-            if allowed and not restrict_to_nous_policy([picked], allowed):
-                return ""
-        except Exception:
-            logger.debug("Nous policy check unavailable", exc_info=True)
+    if picked and provider_id.strip().lower() == "nous" and not within_nous_policy([picked]):
+        return ""
     return picked
 
 
@@ -2285,7 +2278,7 @@ def _describe_openrouter_unavailable(model: str | None = None) -> str:
     return "no usable OpenRouter credentials found"
 
 
-def _try_nous(vision: bool = False) -> tuple[Optional[OpenAI], Optional[str]]:
+def _try_nous(vision: bool = False, *, explicit_model: Optional[str] = None) -> tuple[Optional[OpenAI], Optional[str]]:
     nous = _read_nous_auth()
     runtime = _resolve_nous_runtime_api(force_refresh=False)
     if runtime is None and not nous:
@@ -2335,7 +2328,9 @@ def _try_nous(vision: bool = False) -> tuple[Optional[OpenAI], Optional[str]]:
     # Portal recommended-models is authoritative (tier-aware); _NOUS_MODEL when unreachable/null.
     # Probes skip the lookup: exact model is irrelevant and it hits the network.
     model = _NOUS_MODEL
-    if not _aux_probe_active():
+    if explicit_model:
+        model = explicit_model
+    elif not _aux_probe_active():
         try:
             from hermes_cli.models import get_nous_recommended_aux_model
             recommended = get_nous_recommended_aux_model(vision=vision)
@@ -2350,6 +2345,8 @@ def _try_nous(vision: bool = False) -> tuple[Optional[OpenAI], Optional[str]]:
                 "falling back to %s",
                 lane, exc, model,
             )
+        if not vision:
+            model = nous_text_default(model, api_key, base_url, _fast_model_from_ids)
     return _create_openai_client(api_key=api_key, base_url=base_url), model
 
 
@@ -4749,8 +4746,8 @@ def _resolve_nous_branch(req: _ResolveRequest) -> _ResolveResult:
     """Nous Portal (OAuth)."""
     model = req.model
     # Vision: caller flag, _PROVIDER_VISION_MODELS override, or a known vision id.
-    client, default = _try_nous(vision=(req.is_vision or model in _PROVIDER_VISION_MODELS.values()
-                                        or (model or "").strip().lower() == "mimo-v2-omni"))
+    vision = req.is_vision or model in _PROVIDER_VISION_MODELS.values() or (model or "").strip().lower() == "mimo-v2-omni"
+    client, default = _try_nous(vision=vision, explicit_model=model)
     if client is None:
         logger.debug("resolve_provider_client: nous requested but Nous Portal not configured (run: hermes auth)")
         return None, None

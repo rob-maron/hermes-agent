@@ -1,19 +1,13 @@
 import { createContext, type ReactNode, useContext, useEffect, useMemo } from 'react'
 
 import { type CatalogEntry, type CatalogKind, catalogLabel } from '../catalog/catalog-data'
-import {
-  bestCatalogMatches,
-  EMPTY_FACETS,
-  filterCatalog,
-  queryCatalog,
-  resolveCatalogSort,
-  sortCatalog
-} from '../catalog/catalog-query'
+import { bestCatalogMatches, EMPTY_FACETS, filterCatalog, resolveCatalogSort } from '../catalog/catalog-query'
 
 import { type DiscoverFilters, includesKind, includesPublic } from './market-curation'
 import { isPreview, type SkillSource } from './market-discovery-sources'
 import type { MarketImpression } from './market-metrics'
-import { type MarketAnswer, taskNameMatches } from './market-search'
+import type { MarketAnswer } from './market-search'
+import { queryMarket } from './market-task'
 
 export type MarketShelf = 'official' | 'skills' | 'partner' | 'tools' | 'community' | 'plugin_results' | 'skill_results'
 
@@ -34,7 +28,7 @@ export interface MarketGroup {
   eligible: CatalogEntry[]
   failed: boolean
   visible: boolean
-  names: string[]
+  names: { name: string; kind: CatalogKind; order: number }[]
 }
 
 interface MarketOverview {
@@ -55,18 +49,38 @@ interface MarketOverview {
 export const InMarket = createContext(false)
 export const MarketOverviewContext = createContext<MarketOverview | null>(null)
 
+// Installed entries can take a local id. Their public source and identifier stay stable.
+export function resultOrder(
+  answer: MarketAnswer | null,
+  sort: DiscoverFilters['sort'],
+  kind: CatalogKind,
+  entry: CatalogEntry
+) {
+  if (!answer || isPreview(entry) || (sort !== 'auto' && sort !== 'relevance')) {
+    return 0
+  }
+  const id = entry.source + ':' + entry.identifier
+  const rank = answer.matches.findIndex(match => match.kind === kind && match.entry.id === id)
+  return rank < 0 ? 0 : rank - answer.matches.length
+}
+
 export function useMarketGroup(group: CatalogKind, parts: MarketCatalog) {
   const overview = useContext(MarketOverviewContext)!
   const { report, answer, results, fallback } = overview
+  const { sort } = overview.filters
   const { loading } = parts
   const { rows: entries, catalog, feed, eligible, failed } = parts.getEntries()
   const visible = loading || entries.length > 0 || (group === 'skills' && !results && overview.sources.length > 0)
   useEffect(() => {
     const names = answer
-      ? entries.map(entry => (isPreview(entry) ? entry.name : (entry.title ?? catalogLabel(entry.name))))
+      ? entries.map(entry => ({
+          name: isPreview(entry) ? entry.name : (entry.title ?? catalogLabel(entry.name)),
+          kind: group,
+          order: resultOrder(answer, sort, group, entry)
+        }))
       : []
     report(group, { catalog, feed, failed, visible, names, loading, eligible })
-  }, [answer, catalog, entries, failed, feed, group, eligible, loading, report, visible])
+  }, [answer, catalog, entries, failed, feed, group, eligible, loading, report, sort, visible])
   return { ...overview, results: results && !fallback, entries: fallback ? overview.groups[group].catalog : entries }
 }
 
@@ -139,15 +153,11 @@ export function useDiscoverResults(
     const known =
       filters.installation === 'any' ? shared : shared?.filter(entry => typeof entry.preview.installed === 'boolean')
     const local = known?.length ? matchingRows(known, filters, kind, isInstalled) : []
-    const previews = answer ? bestCatalogMatches(local, answer.terms, 2) : local
-    const candidates = previews.length ? [...previews, ...recommended] : recommended
+    const previews = answer ? bestCatalogMatches(local, answer.terms, 2, 'local') : local
+    const candidates = previews.length ? [...recommended, ...previews] : recommended
     const order =
       answer && (sort === 'auto' || sort === 'relevance') ? 'discover' : resolveCatalogSort(sort, kind, query)
-    const matches = queryCatalog(candidates, EMPTY_FACETS, answer ? '' : query, isInstalled, kind, order)
-    if (matches.length || answer || !/\S\s+\S/.test(query)) {
-      return matches
-    }
-    return sortCatalog(taskNameMatches(candidates, query), order, kind)
+    return queryMarket(candidates, EMPTY_FACETS, answer ? '' : query, isInstalled, kind, order)
   }, [answer, catalog, filters, installed, kind, query, recommended, results, sources])
   const publicRows = useMemo(
     () => (results && kind === 'skills' && sources?.length ? rows.filter(entry => !isPreview(entry)) : rows),

@@ -12,6 +12,7 @@ export const enMarket = {
     any: 'Any',
     tier: 'Plugin tier',
     source: 'Skill source',
+    localSearch: 'Local catalog search',
     conversation: 'Market search',
     sidebar: 'Open in sidebar',
     followUp: 'Ask a follow-up…',
@@ -20,6 +21,7 @@ export const enMarket = {
     thinking: 'Searching the catalog…',
     blocked: 'Your organization blocks this model. Local search is still available.',
     failed: 'Smart search is unavailable. Local search still works.',
+    assetTool: (medium: string, name: string) => `For ${medium} assets, try ${name}.`,
     resultsFor: (title: string) => `Results for ${title}`,
     viewSkill: 'View skill',
     viewPlugin: 'View plugin',
@@ -38,8 +40,18 @@ export const enMarket = {
   },
   scopes: { all: 'All', plugins: 'Plugins', skills: 'Skills' },
   scopesLabel: 'Show',
-  search: 'Search plugins and skills',
   openSearch: 'Search',
+  types: { skill: 'Skill', plugin: 'Plugin' },
+  by: (name: string) => `by ${name}`,
+  /** What the empty search field suggests, one at a time. They are examples, never submitted. */
+  examples: {
+    email: 'Find emails that need a reply',
+    test: 'Figure out why a test is failing',
+    sources: 'Find sources to back up a claim',
+    notes: 'Organize my Obsidian notes',
+    chat: 'Find something from a past chat',
+    model: 'Make a 3D model in Blender'
+  },
   skillsInfo: 'Repeatable tasks shared with you or published by the Hermes community.',
   community: 'Community Skills',
   communityInfo: 'Popular open skills published by the Hermes community.',
@@ -50,11 +62,9 @@ export const enMarket = {
     yoursSubtitle: 'The skills this agent has. Switch each one on or off here.'
   },
   yours: {
-    search: 'Search your skills',
     originLabel: 'Filter by where a skill came from',
     own: 'Yours',
     all: 'All',
-    allCategories: 'All categories',
     removeFilter: (filter: string) => `Remove filter: ${filter}`,
     clearAll: 'Clear all',
     allSkills: 'All skills',
@@ -68,14 +78,12 @@ export const enMarket = {
     open: (name: string) => `Open ${name}`
   },
   categories: {
-    title: 'Categories',
     find: 'Find a category…',
     noMatches: 'No matching categories',
     selected: (count: number) => `${count} selected`,
     selectSome: 'Select one or more',
     show: (count: number) => `Show ${plural(count, 'skill', 'skills')}`,
-    clear: 'Clear',
-    more: (first: string, more: number) => `${first} +${more}`
+    clear: 'Clear'
   }
 }
 

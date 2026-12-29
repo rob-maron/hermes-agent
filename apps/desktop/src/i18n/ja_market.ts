@@ -12,6 +12,7 @@ export const jaMarket: MarketTranslations = {
     any: 'すべて',
     tier: 'プラグインの種類',
     source: 'スキルの提供元',
+    localSearch: 'カタログをローカル検索',
     conversation: 'マーケット検索',
     sidebar: 'サイドバーで開く',
     followUp: '追加の質問を入力…',
@@ -20,6 +21,7 @@ export const jaMarket: MarketTranslations = {
     thinking: 'カタログを検索中…',
     blocked: '組織のポリシーにより、このモデルは使用できません。ローカル検索は利用できます。',
     failed: 'スマート検索は利用できません。ローカル検索は引き続き利用できます。',
+    assetTool: (medium, name) => `${medium}素材の作成には${name}をお試しください。`,
     resultsFor: title => `「${title}」の検索結果`,
     viewSkill: 'スキルを見る',
     viewPlugin: 'プラグインを見る',
@@ -38,8 +40,17 @@ export const jaMarket: MarketTranslations = {
   },
   scopes: { all: 'すべて', plugins: 'プラグイン', skills: 'スキル' },
   scopesLabel: '表示',
-  search: 'プラグインとスキルを検索',
   openSearch: '検索',
+  types: { skill: 'スキル', plugin: 'プラグイン' },
+  by: name => `作成者: ${name}`,
+  examples: {
+    email: '返信が必要なメールを探す',
+    test: 'テストが失敗する原因を調べる',
+    sources: '主張を裏付ける情報源を探す',
+    notes: 'Obsidianのノートを整理する',
+    chat: '過去のチャットの内容を探す',
+    model: 'Blenderで3Dモデルを作る'
+  },
   skillsInfo: 'あなたに共有されたタスクや、Hermes コミュニティが公開したタスクを繰り返し使えます。',
   community: 'コミュニティスキル',
   communityInfo: 'Hermes コミュニティが公開している、人気のオープンなスキルです。',
@@ -50,11 +61,9 @@ export const jaMarket: MarketTranslations = {
     yoursSubtitle: 'このエージェントが持っているスキルです。ここで個別にオン・オフを切り替えられます。'
   },
   yours: {
-    search: 'あなたのスキルを検索',
     originLabel: 'スキルの入手元で絞り込む',
     own: 'あなたのスキル',
     all: 'すべて',
-    allCategories: 'すべてのカテゴリ',
     removeFilter: filter => `フィルターを解除: ${filter}`,
     clearAll: 'すべて解除',
     allSkills: 'すべてのスキル',
@@ -68,13 +77,11 @@ export const jaMarket: MarketTranslations = {
     open: name => `${name} を開く`
   },
   categories: {
-    title: 'カテゴリ',
     find: 'カテゴリを検索…',
     noMatches: '一致するカテゴリはありません',
     selected: count => `${count} 件を選択中`,
     selectSome: '1 つ以上選択してください',
     show: count => `${count} 件のスキルを表示`,
-    clear: 'クリア',
-    more: (first, more) => `${first} +${more}`
+    clear: 'クリア'
   }
 }

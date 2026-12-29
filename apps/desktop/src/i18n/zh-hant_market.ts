@@ -12,6 +12,7 @@ export const zhHantMarket: MarketTranslations = {
     any: '不限',
     tier: '外掛等級',
     source: '技能來源',
+    localSearch: '本機目錄搜尋',
     conversation: '市集搜尋',
     sidebar: '在側邊欄開啟',
     followUp: '繼續提問…',
@@ -20,6 +21,7 @@ export const zhHantMarket: MarketTranslations = {
     thinking: '正在搜尋目錄…',
     blocked: '組織政策禁止使用此模型。仍可使用本機搜尋。',
     failed: '智慧搜尋暫時無法使用，仍可使用本機搜尋。',
+    assetTool: (medium, name) => `製作 ${medium} 素材時，可以試試 ${name}。`,
     resultsFor: title => `「${title}」的搜尋結果`,
     viewSkill: '檢視技能',
     viewPlugin: '檢視外掛',
@@ -38,8 +40,17 @@ export const zhHantMarket: MarketTranslations = {
   },
   scopes: { all: '全部', plugins: '外掛', skills: '技能' },
   scopesLabel: '顯示',
-  search: '搜尋外掛和技能',
   openSearch: '搜尋',
+  types: { skill: '技能', plugin: '外掛' },
+  by: name => `作者：${name}`,
+  examples: {
+    email: '找出需要回覆的電子郵件',
+    test: '找出測試失敗的原因',
+    sources: '尋找能支持某項說法的來源',
+    notes: '整理我的 Obsidian 筆記',
+    chat: '找出過去對話中的內容',
+    model: '在 Blender 中製作 3D 模型'
+  },
   skillsInfo: '與你分享或由 Hermes 社群發布的可重複使用的任務。',
   community: '社群技能',
   communityInfo: 'Hermes 社群發布的熱門開放技能。',
@@ -50,11 +61,9 @@ export const zhHantMarket: MarketTranslations = {
     yoursSubtitle: '這個智慧體擁有的技能。可在這裡逐一開啟或關閉。'
   },
   yours: {
-    search: '搜尋你的技能',
     originLabel: '依技能來源篩選',
     own: '你的技能',
     all: '全部',
-    allCategories: '全部分類',
     removeFilter: filter => `移除篩選條件：${filter}`,
     clearAll: '全部清除',
     allSkills: '全部技能',
@@ -68,13 +77,11 @@ export const zhHantMarket: MarketTranslations = {
     open: name => `開啟 ${name}`
   },
   categories: {
-    title: '分類',
     find: '尋找分類…',
     noMatches: '沒有符合的分類',
     selected: count => `已選 ${count} 項`,
     selectSome: '選擇一項或多項',
     show: count => `顯示 ${count} 項技能`,
-    clear: '清除',
-    more: (first, more) => `${first} +${more}`
+    clear: '清除'
   }
 }

@@ -1,6 +1,8 @@
 import { IconRosetteDiscountCheckFilled } from '@tabler/icons-react'
+import { Lightbulb, Plug } from 'lucide-react'
 import { type Ref, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 
+import verifiedMark from '@/assets/market-verified.svg'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
@@ -15,9 +17,22 @@ import { catalogIcon, CatalogImage, CatalogLogo } from '../catalog/catalog-card'
 import { pluginTier } from '../catalog/catalog-curation'
 import { type CatalogEntry, catalogLabel } from '../catalog/catalog-data'
 
+import { publisherArt } from './market-curation'
 import { isPreview, type PreviewEntry } from './market-discovery-sources'
 import { marketAction, type MarketImpression, previewResult, useShelfVisibility } from './market-metrics'
-import { type MarketCatalog, MarketOverviewContext, type MarketShelf } from './market-overview'
+import { type MarketCatalog, MarketOverviewContext, type MarketShelf, resultOrder } from './market-overview'
+
+/** The type leads the chips and never gives way to them: a card says what it is without its heading. */
+function TypeChip({ skill }: { skill: boolean }) {
+  const { t } = useI18n()
+  const Icon = skill ? Lightbulb : Plug
+  return (
+    <span className="market-type inline-flex items-center gap-1">
+      <Icon aria-hidden size={14} />
+      {t.catalog.market.types[skill ? 'skill' : 'plugin']}
+    </span>
+  )
+}
 
 // Keep the feed order. Measure the real translated chips and reserve the width of the
 // overflow count before committing to the last visible chip.
@@ -52,7 +67,7 @@ function CategoryChips({ labels }: { labels: string[] }) {
   }, [labels, total])
   const sample = labels.slice(0, 3)
   return (
-    <div className="market-chips relative flex min-w-0 gap-1.25 overflow-hidden whitespace-nowrap" ref={row}>
+    <div className="relative flex min-w-0 flex-1 gap-1.25 overflow-hidden" ref={row}>
       <div aria-hidden className="invisible absolute top-0 left-0 flex gap-1.25">
         {sample.map(label => (
           <span data-measure key={label}>
@@ -121,36 +136,75 @@ function CardIcon({ entry }: Pick<CardProps, 'entry'>) {
   )
 }
 
-function CardArt({ entry, shelf }: CardProps) {
-  const media = shelf === 'community' || shelf === 'partner'
-  const cover = media && entry.imageUrl
+/** Artwork leads these two shelves, and the publisher sits beside the name instead of above it. */
+const showsArtwork = (shelf: MarketShelf) => shelf === 'community' || shelf === 'partner'
+
+function CoverArt({ entry }: Pick<CardProps, 'entry'>) {
+  const brand = publisherArt(entry)
+  if (brand) {
+    return (
+      <div aria-hidden className="market-art market-art-brand">
+        <img alt="" src={brand} />
+      </div>
+    )
+  }
   return (
     <>
-      {shelf === 'community' && (
-        <div aria-hidden className="market-art market-art-fallback">
-          {entry.logoUrl ? (
-            <CatalogLogo className="size-16 rounded-xl" entry={entry} />
-          ) : (
-            <Codicon name={catalogIcon(entry.category)} size={64} />
-          )}
-        </div>
-      )}
-      {cover && <CatalogImage className="market-art" key={cover} src={cover} />}
-      {!media && shelf !== 'tools' && (
-        <div className="market-identity flex items-center gap-2 text-(--ui-text-secondary)">
-          {entry.logoUrl && shelf === 'plugin_results' ? (
-            <CatalogLogo className="size-8" entry={entry} />
-          ) : (
-            <CardIcon entry={entry} />
-          )}
-          {isPreview(entry) && typeof entry.preview.badge === 'string' && (
-            <Badge size="xs" variant="success">
-              {entry.preview.badge}
-            </Badge>
-          )}
-        </div>
-      )}
+      <div aria-hidden className="market-art market-art-fallback">
+        {entry.logoUrl ? (
+          <CatalogLogo className="market-art-logo" entry={entry} />
+        ) : (
+          <Codicon name={catalogIcon(entry.category)} size={64} />
+        )}
+      </div>
+      {entry.imageUrl && <CatalogImage className="market-art" key={entry.imageUrl} src={entry.imageUrl} />}
     </>
+  )
+}
+
+function CardArt({ entry, shelf }: CardProps) {
+  const { t } = useI18n()
+  if (showsArtwork(shelf)) {
+    return (
+      <>
+        <CoverArt entry={entry} />
+        {pluginTier(entry) === 'verified' && (
+          <span className="market-verified absolute inline-flex items-center gap-1">
+            <img alt="" src={verifiedMark} />
+            {t.catalog.tierLabels.verified}
+          </span>
+        )}
+      </>
+    )
+  }
+  if (shelf === 'tools') {
+    return null
+  }
+  return (
+    <div className="market-identity flex items-center gap-2 text-(--ui-text-secondary)">
+      {entry.logoUrl && shelf === 'plugin_results' ? (
+        <CatalogLogo className="size-8" entry={entry} />
+      ) : (
+        <CardIcon entry={entry} />
+      )}
+      {isPreview(entry) && typeof entry.preview.badge === 'string' && (
+        <Badge size="xs" variant="success">
+          {entry.preview.badge}
+        </Badge>
+      )}
+    </div>
+  )
+}
+
+function Byline({ entry, shelf }: CardProps) {
+  const { t } = useI18n()
+  return (
+    <span className="market-byline truncate text-xs text-(--ui-text-secondary)" title={entry.author || undefined}>
+      {shelf === 'partner' && (
+        <CatalogLogo className="me-1 inline-block size-4 rounded-sm align-[-0.25rem]" entry={entry} />
+      )}
+      {t.catalog.market.by(entry.author || catalogLabel(entry.source))}
+    </span>
   )
 }
 
@@ -169,7 +223,6 @@ function Publisher({ entry, shelf }: CardProps) {
   const author = skill ? entry.author.split(/\s+\(/, 1)[0] || entry.author : entry.author
   return (
     <div className="market-publisher flex min-h-5 min-w-0 items-center justify-between gap-1 text-xs text-(--ui-text-secondary)">
-      {shelf === 'partner' && <CatalogLogo className="size-8" entry={entry} />}
       {!official && (
         <span className="flex-1 truncate" title={entry.author || undefined}>
           {skill && entry.author ? t.catalog.tierLabels.community + ' · ' : ''}
@@ -220,7 +273,11 @@ function MarketCard({
   impression
 }: CardProps & { parts: MarketCatalog; impression?: Ref<HTMLElement> }) {
   const preview = isPreview(entry)
-  const smart = useContext(MarketOverviewContext)?.answer
+  const overview = useContext(MarketOverviewContext)
+  const smart = overview?.answer
+  const skill = preview || shelf === 'skills' || shelf === 'skill_results'
+  const kind = skill ? 'skills' : 'plugins'
+  const order = overview ? resultOrder(overview.answer, overview.filters.sort, kind, entry) : 0
   const { t } = useI18n()
   const name = preview ? entry.name : (entry.title ?? catalogLabel(entry.name))
   const labels = useMemo(() => categories(entry), [entry])
@@ -232,6 +289,7 @@ function MarketCard({
       parts.onOpen(entry)
     }
   }
+  const artwork = showsArtwork(shelf)
   const usage = preview && typeof entry.preview.usageLabel === 'string' ? entry.preview.usageLabel : null
   return (
     <article
@@ -241,27 +299,34 @@ function MarketCard({
       )}
       data-entry-id={preview ? undefined : entry.id}
       ref={impression}
+      style={order ? { order } : undefined}
     >
       <CardArt entry={entry} shelf={shelf} />
-      <RowButton
-        aria-haspopup="dialog"
-        aria-label={name}
-        className="block max-w-full cursor-pointer text-start after:absolute after:inset-0 after:z-1"
-        onClick={open}
-      >
-        <h3 className="truncate text-[0.9375rem] leading-5 font-semibold">{name}</h3>
-      </RowButton>
+      <div className="market-heading flex min-w-0 items-baseline gap-1.5">
+        <RowButton
+          aria-haspopup="dialog"
+          aria-label={name}
+          className="block min-w-0 cursor-pointer text-start after:absolute after:inset-0 after:z-1"
+          onClick={open}
+        >
+          <h3 className="truncate text-[0.9375rem] leading-5 font-semibold">{name}</h3>
+        </RowButton>
+        {artwork && <Byline entry={entry} shelf={shelf} />}
+      </div>
       <p className="line-clamp-2 min-h-8 leading-4 text-(--ui-text-secondary)">
         {entry.description.replace(/`([^`]+)`/g, '$1')}
       </p>
-      <Publisher entry={entry} shelf={shelf} />
-      {labels.length > 0 && <CategoryChips labels={labels} />}
-      <footer className="mt-auto flex min-h-10 min-w-0 items-center justify-between gap-1 pt-2.5 text-xs text-(--ui-text-secondary)">
+      {!artwork && <Publisher entry={entry} shelf={shelf} />}
+      <div className="market-chips flex min-w-0 gap-1.25 whitespace-nowrap">
+        <TypeChip skill={skill} />
+        {labels.length > 0 && <CategoryChips labels={labels} />}
+      </div>
+      <footer className="flex min-w-0 items-center justify-between gap-1 text-xs text-(--ui-text-secondary)">
         <span>{usage ?? (entry.stars !== null && <>★ {entry.stars.toLocaleString()}</>)}</span>
         <span className="market-card-action">
           {smart ? (
             <Button onClick={open} size="sm" variant="secondary">
-              {shelf === 'skill_results' ? t.catalog.market.home.viewSkill : t.catalog.market.home.viewPlugin}
+              {kind === 'skills' ? t.catalog.market.home.viewSkill : t.catalog.market.home.viewPlugin}
             </Button>
           ) : (
             <CardAction entry={entry} open={open} parts={parts} shelf={shelf} />

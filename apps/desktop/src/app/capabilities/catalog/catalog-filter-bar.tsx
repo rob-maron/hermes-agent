@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useId, useMemo, useState } from 'react'
+import { type ReactNode, useId, useMemo, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -14,6 +14,8 @@ import {
   X as IconX
 } from '@/lib/icons'
 import { usePortalShell } from '@/store/shell-variant'
+
+import { MarketControls } from '../market/market-header'
 
 import { type CatalogKind, catalogLabel } from './catalog-data'
 import type { FacetRow } from './catalog-filters'
@@ -431,6 +433,43 @@ function catalogConstraintChips({
 
 type QuickFilter = 'all' | 'installed' | 'updates'
 
+/** Hermes Market names its buttons. The catalog's own bar only has room for icons. */
+function FiltersTrigger({ active, market, open }: { active: number; market: boolean; open: boolean }) {
+  const c = useI18n().t.catalog
+  const label = active > 0 ? c.filtersActive(active) : c.filters
+  if (market) {
+    return (
+      <PopoverTrigger asChild>
+        <Button size="sm" variant="secondary">
+          {label}
+        </Button>
+      </PopoverTrigger>
+    )
+  }
+  return (
+    <Tip label={c.filters}>
+      <PopoverTrigger asChild>
+        <Button
+          aria-expanded={open}
+          aria-label={label}
+          className="catalog-toolbar-icon"
+          data-active={active > 0 || undefined}
+          size="icon-sm"
+          type="button"
+          variant="ghost"
+        >
+          <IconFilter2 />
+          {active > 0 && (
+            <span aria-hidden className="catalog-toolbar-badge">
+              {active}
+            </span>
+          )}
+        </Button>
+      </PopoverTrigger>
+    </Tip>
+  )
+}
+
 interface CatalogToolbarProps {
   /** The active tab's own nodes (skills' bulk menu); the tab row takes its actions above. */
   actions?: ReactNode
@@ -440,6 +479,8 @@ interface CatalogToolbarProps {
   headerActions?: ReactNode
   installedCount: number
   kind: CatalogKind
+  /** Hermes Market's header has the search. Filters, Sort and the actions join it there, by name. */
+  market?: boolean
   onCategory: CatalogFilterBarProps['onCategory']
   onClear: () => void
   /** Drops an explicit sort back to the kind's browse default (the sort chip's `×`). */
@@ -452,7 +493,6 @@ interface CatalogToolbarProps {
   onUpdates: () => void
   query?: string
   resultCount: number
-  searchRef?: RefObject<HTMLInputElement | null>
   searchHints?: string[]
   /** True when the user picked a sort of their own (the icon shows an active dot, and the chip
    *  carries the choice). */
@@ -476,6 +516,7 @@ export function CatalogToolbar({
   headerActions,
   installedCount,
   kind,
+  market = false,
   onCategory,
   onClear,
   onClearSort,
@@ -487,7 +528,6 @@ export function CatalogToolbar({
   onUpdates,
   query,
   resultCount,
-  searchRef,
   searchHints,
   sortActive,
   sortLabel,
@@ -534,20 +574,60 @@ export function CatalogToolbar({
     }
   }
 
+  const controls = (
+    <>
+      <Popover onOpenChange={setFiltersOpen} open={filtersOpen}>
+        <FiltersTrigger active={activeCount} market={market} open={filtersOpen} />
+        <PopoverContent
+          align="end"
+          aria-label={c.filters}
+          className="w-80 max-w-[calc(100vw-2rem)] p-4"
+          side="bottom"
+          variant="menu"
+        >
+          <div className="flex max-h-[min(60vh,28rem)] flex-col gap-4 overflow-y-auto" data-catalog-expanded-filters>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm font-medium">{c.filters}</span>
+              <Button onClick={onClear} size="inline" variant="text">
+                {c.clearFilters}
+              </Button>
+            </div>
+            <CatalogFacetFields
+              categories={categories}
+              facets={facets}
+              grouping={grouping}
+              kind={kind}
+              onCategory={onCategory}
+              onInstalled={onInstalled}
+              onSource={onSource}
+              onTag={onTag}
+              resultCount={resultCount}
+              showInstalledToggle={false}
+              sources={sources}
+              tags={tags}
+            />
+          </div>
+        </PopoverContent>
+      </Popover>
+      {sortMenu}
+    </>
+  )
+
   return (
     <div className="catalog-toolbar" data-catalog-toolbar>
       <div className="catalog-toolbar-main">
-        <SearchField
-          aria-label={kind === 'plugins' ? c.searchPlugins : c.searchSkills}
-          containerClassName="catalog-toolbar-search"
-          escapeClears
-          hints={searchHints}
-          inputRef={searchRef}
-          onChange={value => onQueryChange?.(value)}
-          placeholder={kind === 'plugins' ? c.searchPlugins : c.searchSkills}
-          value={query ?? ''}
-          variant="box"
-        />
+        {!market && (
+          <SearchField
+            aria-label={kind === 'plugins' ? c.searchPlugins : c.searchSkills}
+            containerClassName="catalog-toolbar-search"
+            escapeClears
+            hints={searchHints}
+            onChange={value => onQueryChange?.(value)}
+            placeholder={kind === 'plugins' ? c.searchPlugins : c.searchSkills}
+            value={query ?? ''}
+            variant="box"
+          />
+        )}
         <div className="catalog-quick-filters">
           <SegmentedControl
             onChange={setQuick}
@@ -580,63 +660,19 @@ export function CatalogToolbar({
             value={quick}
           />
         </div>
-        <div className="catalog-toolbar-actions">
-          <Popover onOpenChange={setFiltersOpen} open={filtersOpen}>
-            <Tip label={c.filters}>
-              <PopoverTrigger asChild>
-                <Button
-                  aria-expanded={filtersOpen}
-                  aria-label={activeCount > 0 ? c.filtersActive(activeCount) : c.filters}
-                  className="catalog-toolbar-icon"
-                  data-active={activeCount > 0 || undefined}
-                  size="icon-sm"
-                  type="button"
-                  variant="ghost"
-                >
-                  <IconFilter2 />
-                  {activeCount > 0 && (
-                    <span aria-hidden className="catalog-toolbar-badge">
-                      {activeCount}
-                    </span>
-                  )}
-                </Button>
-              </PopoverTrigger>
-            </Tip>
-            <PopoverContent
-              align="end"
-              aria-label={c.filters}
-              className="w-80 max-w-[calc(100vw-2rem)] p-4"
-              side="bottom"
-              variant="menu"
-            >
-              <div className="flex max-h-[min(60vh,28rem)] flex-col gap-4 overflow-y-auto" data-catalog-expanded-filters>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-medium">{c.filters}</span>
-                  <Button onClick={onClear} size="inline" variant="text">
-                    {c.clearFilters}
-                  </Button>
-                </div>
-                <CatalogFacetFields
-                  categories={categories}
-                  facets={facets}
-                  grouping={grouping}
-                  kind={kind}
-                  onCategory={onCategory}
-                  onInstalled={onInstalled}
-                  onSource={onSource}
-                  onTag={onTag}
-                  resultCount={resultCount}
-                  showInstalledToggle={false}
-                  sources={sources}
-                  tags={tags}
-                />
-              </div>
-            </PopoverContent>
-          </Popover>
-          {sortMenu}
-        </div>
-        {headerActions ? <div className="catalog-row-actions">{headerActions}</div> : null}
-        {actions ? <div className="catalog-row-actions">{actions}</div> : null}
+        {market ? (
+          <MarketControls>
+            {controls}
+            {headerActions}
+            {actions}
+          </MarketControls>
+        ) : (
+          <>
+            <div className="catalog-toolbar-actions">{controls}</div>
+            {headerActions ? <div className="catalog-row-actions">{headerActions}</div> : null}
+            {actions ? <div className="catalog-row-actions">{actions}</div> : null}
+          </>
+        )}
       </div>
       {(chips.length > 0 || hasQuickFilter) && (
         <div className="catalog-constraints" data-catalog-constraints>

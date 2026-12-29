@@ -12,6 +12,7 @@ export const zhMarket: MarketTranslations = {
     any: '不限',
     tier: '插件级别',
     source: '技能来源',
+    localSearch: '本地目录搜索',
     conversation: '市场搜索',
     sidebar: '在侧边栏中打开',
     followUp: '继续提问…',
@@ -20,6 +21,7 @@ export const zhMarket: MarketTranslations = {
     thinking: '正在搜索目录…',
     blocked: '组织策略禁止使用此模型。仍可使用本地搜索。',
     failed: '智能搜索暂不可用，仍可使用本地搜索。',
+    assetTool: (medium, name) => `制作 ${medium} 素材时，可以试试 ${name}。`,
     resultsFor: title => `“${title}”的搜索结果`,
     viewSkill: '查看技能',
     viewPlugin: '查看插件',
@@ -38,8 +40,17 @@ export const zhMarket: MarketTranslations = {
   },
   scopes: { all: '全部', plugins: '插件', skills: '技能' },
   scopesLabel: '显示',
-  search: '搜索插件和技能',
   openSearch: '搜索',
+  types: { skill: '技能', plugin: '插件' },
+  by: name => `作者：${name}`,
+  examples: {
+    email: '找出需要回复的邮件',
+    test: '查明测试失败的原因',
+    sources: '查找能支持某个说法的来源',
+    notes: '整理我的 Obsidian 笔记',
+    chat: '查找以前聊天中的内容',
+    model: '在 Blender 中制作 3D 模型'
+  },
   skillsInfo: '与你共享或由 Hermes 社区发布的可重复使用的任务。',
   community: '社区技能',
   communityInfo: 'Hermes 社区发布的热门开放技能。',
@@ -50,11 +61,9 @@ export const zhMarket: MarketTranslations = {
     yoursSubtitle: '这个智能体拥有的技能。可在这里逐个开启或关闭。'
   },
   yours: {
-    search: '搜索你的技能',
     originLabel: '按技能来源筛选',
     own: '你的技能',
     all: '全部',
-    allCategories: '全部分类',
     removeFilter: filter => `移除筛选条件：${filter}`,
     clearAll: '全部清除',
     allSkills: '全部技能',
@@ -68,13 +77,11 @@ export const zhMarket: MarketTranslations = {
     open: name => `打开 ${name}`
   },
   categories: {
-    title: '分类',
     find: '查找分类…',
     noMatches: '没有匹配的分类',
     selected: count => `已选 ${count} 项`,
     selectSome: '选择一项或多项',
     show: count => `显示 ${count} 项技能`,
-    clear: '清除',
-    more: (first, more) => `${first} +${more}`
+    clear: '清除'
   }
 }

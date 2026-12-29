@@ -4,6 +4,7 @@ import type { SkillInfo } from '@/types/hermes'
 import { type CatalogEntry, catalogLabel } from '../catalog/catalog-data'
 import type { OwnedSkill } from '../catalog/skill-catalog'
 import { categoryKey, categoryLabel, skillCategoryGrouping } from '../catalog/skills-category-groups'
+import { taskMatcher } from '../market/market-task'
 
 export type YourOrigin = 'own' | 'community' | 'builtIn'
 
@@ -100,6 +101,7 @@ export const yourFiltersActive = (filters: YourFilters) =>
 
 export const filterYourSkills = memoArgs((skills: YourSkill[], filters: YourFilters) => {
   const query = filters.query.trim().toLowerCase()
+  const matches = taskMatcher(query)
   const chosen = new Set(filters.categories)
 
   return skills
@@ -107,7 +109,7 @@ export const filterYourSkills = memoArgs((skills: YourSkill[], filters: YourFilt
       skill =>
         (filters.origin === 'all' || skill.origin === filters.origin) &&
         (chosen.size === 0 || (skill.category !== null && chosen.has(skill.category.key))) &&
-        (!query || skill.search.includes(query))
+        (skill.search.includes(query) || matches(skill.search))
     )
     .sort(BY[filters.sort ?? 'used'])
 })

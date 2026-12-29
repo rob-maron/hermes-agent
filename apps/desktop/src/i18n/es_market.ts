@@ -14,6 +14,7 @@ export const esMarket: MarketTranslations = {
     any: 'Todas',
     tier: 'Nivel del plugin',
     source: 'Origen de la habilidad',
+    localSearch: 'Búsqueda local en el catálogo',
     conversation: 'Búsqueda en el mercado',
     sidebar: 'Abrir en la barra lateral',
     followUp: 'Haz otra pregunta…',
@@ -22,6 +23,7 @@ export const esMarket: MarketTranslations = {
     thinking: 'Buscando en el catálogo…',
     blocked: 'Tu organización bloquea este modelo. Puedes seguir buscando localmente.',
     failed: 'La búsqueda inteligente no está disponible. La búsqueda local sigue funcionando.',
+    assetTool: (medium, name) => `Para crear recursos de ${medium}, prueba ${name}.`,
     resultsFor: title => `Resultados para ${title}`,
     viewSkill: 'Ver habilidad',
     viewPlugin: 'Ver plugin',
@@ -40,8 +42,17 @@ export const esMarket: MarketTranslations = {
   },
   scopes: { all: 'Todo', plugins: 'Plugins', skills: 'Skills' },
   scopesLabel: 'Mostrar',
-  search: 'Buscar plugins y skills',
   openSearch: 'Buscar',
+  types: { skill: 'Skill', plugin: 'Plugin' },
+  by: name => `de ${name}`,
+  examples: {
+    email: 'Encontrar correos que necesitan respuesta',
+    test: 'Averiguar por qué falla una prueba',
+    sources: 'Buscar fuentes que respalden una afirmación',
+    notes: 'Organizar mis notas de Obsidian',
+    chat: 'Encontrar algo de un chat anterior',
+    model: 'Crear un modelo 3D en Blender'
+  },
   skillsInfo: 'Tareas reutilizables compartidas contigo o publicadas por la comunidad de Hermes.',
   community: 'Skills de la comunidad',
   communityInfo: 'Skills abiertas y populares publicadas por la comunidad de Hermes.',
@@ -52,11 +63,9 @@ export const esMarket: MarketTranslations = {
     yoursSubtitle: 'Las skills que tiene este agente. Activa o desactiva cada una aquí.'
   },
   yours: {
-    search: 'Buscar en tus skills',
     originLabel: 'Filtrar por el origen de la skill',
     own: 'Tuyas',
     all: 'Todas',
-    allCategories: 'Todas las categorías',
     removeFilter: filter => `Quitar filtro: ${filter}`,
     clearAll: 'Borrar todo',
     allSkills: 'Todas las skills',
@@ -70,13 +79,11 @@ export const esMarket: MarketTranslations = {
     open: name => `Abrir ${name}`
   },
   categories: {
-    title: 'Categorías',
     find: 'Buscar una categoría…',
     noMatches: 'Ninguna categoría coincide',
     selected: count => plural(count, 'seleccionada', 'seleccionadas'),
     selectSome: 'Selecciona una o varias',
     show: count => `Mostrar ${plural(count, 'skill', 'skills')}`,
-    clear: 'Borrar',
-    more: (first, more) => `${first} +${more}`
+    clear: 'Borrar'
   }
 }

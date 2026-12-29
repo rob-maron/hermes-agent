@@ -234,7 +234,7 @@ describe('HADESK-420: Hermes Market skill detail lock toggle and Edit visibility
 
     // The public catalog, the agent's skills among its cards.
     await screen.findByRole('button', { name: 'path-simulation' })
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(TRANSLATIONS.en.catalog.market.community)
+    expect(screen.getByRole('heading', { level: 2, name: TRANSLATIONS.en.catalog.market.community })).toBeTruthy()
     expect(screen.queryByRole('switch')).toBeNull()
   })
 
@@ -248,7 +248,7 @@ describe('HADESK-420: Hermes Market skill detail lock toggle and Edit visibility
     await waitFor(() => expect(toggle.disabled).toBe(false))
     fireEvent.click(toggle)
     await waitFor(() => expect(setSkillEnabled).toHaveBeenCalledWith('arxiv', false, 'default'))
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(directory.views.yours)
+    expect(screen.getByRole('heading', { level: 2, name: directory.views.yours })).toBeTruthy()
 
     const views = within(screen.getByRole('group', { name: directory.viewsLabel })).getAllByRole('button')
 

@@ -26,6 +26,7 @@ export const ruMarket: MarketTranslations = {
     any: 'Любая',
     tier: 'Уровень плагина',
     source: 'Источник навыка',
+    localSearch: 'Локальный поиск по каталогу',
     conversation: 'Поиск в маркете',
     sidebar: 'Открыть на боковой панели',
     followUp: 'Задайте ещё вопрос…',
@@ -34,6 +35,7 @@ export const ruMarket: MarketTranslations = {
     thinking: 'Поиск в каталоге…',
     blocked: 'Ваша организация запретила эту модель. Локальный поиск доступен.',
     failed: 'Умный поиск недоступен. Локальный поиск по-прежнему работает.',
+    assetTool: (medium, name) => `Для создания материалов ${medium} попробуйте ${name}.`,
     resultsFor: title => `Результаты по запросу «${title}»`,
     viewSkill: 'Открыть навык',
     viewPlugin: 'Открыть плагин',
@@ -52,8 +54,17 @@ export const ruMarket: MarketTranslations = {
   },
   scopes: { all: 'Все', plugins: 'Плагины', skills: 'Навыки' },
   scopesLabel: 'Показывать',
-  search: 'Поиск плагинов и навыков',
   openSearch: 'Поиск',
+  types: { skill: 'Навык', plugin: 'Плагин' },
+  by: name => `от ${name}`,
+  examples: {
+    email: 'Найти письма, на которые нужно ответить',
+    test: 'Выяснить, почему не проходит тест',
+    sources: 'Найти источники, подтверждающие утверждение',
+    notes: 'Навести порядок в заметках Obsidian',
+    chat: 'Найти что-то из прошлого чата',
+    model: 'Создать 3D-модель в Blender'
+  },
   skillsInfo: 'Повторяемые задачи, которыми с вами поделились или которые опубликовало сообщество Hermes.',
   community: 'Навыки сообщества',
   communityInfo: 'Популярные открытые навыки, опубликованные сообществом Hermes.',
@@ -64,11 +75,9 @@ export const ruMarket: MarketTranslations = {
     yoursSubtitle: 'Навыки этого агента. Здесь можно включить или выключить каждый.'
   },
   yours: {
-    search: 'Поиск по вашим навыкам',
     originLabel: 'Фильтр по источнику навыка',
     own: 'Ваши',
     all: 'Все',
-    allCategories: 'Все категории',
     removeFilter: filter => `Убрать фильтр: ${filter}`,
     clearAll: 'Сбросить все',
     allSkills: 'Все навыки',
@@ -82,13 +91,11 @@ export const ruMarket: MarketTranslations = {
     open: name => `Открыть «${name}»`
   },
   categories: {
-    title: 'Категории',
     find: 'Найти категорию…',
     noMatches: 'Подходящих категорий нет',
     selected: count => `Выбрано: ${count}`,
     selectSome: 'Выберите одну или несколько',
     show: count => `Показать ${plural(count, 'навык', 'навыка', 'навыков')}`,
-    clear: 'Сбросить',
-    more: (first, more) => `${first} +${more}`
+    clear: 'Сбросить'
   }
 }
